@@ -48,7 +48,10 @@ public class ChessClient {
 
     public void clientListGames(EvalResult.EvalList l) {
         for (var game : l.list().games()) {
-            System.out.println("Name: " + game.gameName() + " - ID: " + game.gameID());
+            String whiteUser = game.whiteUsername() == null ? "empty" : game.whiteUsername();
+            String blackUser = game.blackUsername() == null ? "empty" : game.blackUsername();
+            System.out.println("Name: " + game.gameName() + " - White Player: " + whiteUser
+                    + " - Black Player: " + blackUser + " - ID: " + game.gameID());
         }
     }
 
