@@ -13,3 +13,8 @@ public class ClientMain {
         }
     }
 }
+
+//make chess print checkerboard
+//Do not show game ID
+//List game shows white and black player names
+//Can create games of the same name

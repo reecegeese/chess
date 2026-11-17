@@ -190,22 +190,21 @@ public class ChessClient {
     }
 
     private void printPrompt() {
-        System.out.print("\n" + SET_TEXT_COLOR_BLACK + ">>> " + SET_TEXT_COLOR_GREEN);
+        System.out.print("\n" + SET_TEXT_COLOR_BLACK + ">>> " + SET_TEXT_COLOR_BLUE);
     }
 
     private void printBoard(ChessBoard board, ChessGame.TeamColor teamColor) {
         boolean isWhite = teamColor == WHITE;
         String[] columns = {"a", "b", "c", "d", "e", "f", "g", "h"};
         printHeader(columns, isWhite);
-        boolean once = true;
         for (int i=0; i<8 ; i++) {
-            int row = isWhite ? 1 + i : 8 - i;
-            int column = isWhite ? 1 + i : 8 - i;
+            int row = isWhite ? 8 - i : 1 + i ;
             System.out.print(SET_BG_COLOR_DARK_GREY + " " + row + " " + RESET_BG_COLOR);
             for (int j=0; j<8 ; j++) {
-                boolean lightSquare = (row + column) % 2 == 1;
-                String bg = lightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_BLACK;
-                ChessPiece piece = board.getPiece(new ChessPosition(i+1, j+1));
+                boolean lightSquare = isWhite ? (i + j) % 2 == 1 : (8-i + 8-j) % 2 == 1;
+                String bg = lightSquare ? SET_BG_COLOR_BLACK : SET_BG_COLOR_WHITE;
+                ChessPiece piece = isWhite ? board.getPiece(new ChessPosition(i+1, j+1))
+                : board.getPiece(new ChessPosition(8-i, 8-j));
                 System.out.print(bg + pieceIcon(piece) + RESET_BG_COLOR);
             }
             System.out.println(SET_BG_COLOR_DARK_GREY + " " + row + " " + RESET_BG_COLOR);
@@ -215,8 +214,13 @@ public class ChessClient {
 
     private void printHeader(String[] columns, boolean isWhite) {
         System.out.print(SET_BG_COLOR_DARK_GREY + "   " + RESET_BG_COLOR);
+        String letter;
         for (int n = 0; n < 8; n++) {
-            String letter = isWhite ? columns[n] : columns[7 - n];
+            if (isWhite) {
+                letter = columns[n];
+            } else {
+                letter = columns[7 - n];
+            }
             System.out.print(SET_BG_COLOR_DARK_GREY + " " + letter + " " + RESET_BG_COLOR);
             if (n==0 || n==2 || n==3 || n==5 || n==6) {
                 System.out.print(SET_BG_COLOR_DARK_GREY + " " + RESET_BG_COLOR);
