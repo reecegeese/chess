@@ -1,6 +1,8 @@
 package client;
 
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Scanner;
 
 import chess.*;
@@ -15,6 +17,8 @@ public class ChessClient {
     private final ServerFacade sf;
     private RegisterResult currentUserData;
     private State state = State.LOGGEDOUT;
+    int index = 1;
+    Map<Integer, Integer> indexIdMap = new HashMap<>();
     public sealed interface EvalResult {
         record EvalString(String text) implements EvalResult {}
         record EvalList(ListGamesResult list) implements EvalResult {}
@@ -30,7 +34,7 @@ public class ChessClient {
         System.out.print(help());
         Scanner scanner = new Scanner(System.in);
         EvalResult result = new EvalResult.EvalString("");
-        while (!result.equals("quit")) {
+        while (!result.equals(new EvalResult.EvalString("quit"))) {
             printPrompt();
             String line = scanner.nextLine();
             result = eval(line);
@@ -47,11 +51,15 @@ public class ChessClient {
     }
 
     public void clientListGames(EvalResult.EvalList l) {
+        indexIdMap.clear();
+        index = 1;
         for (var game : l.list().games()) {
             String whiteUser = game.whiteUsername() == null ? "empty" : game.whiteUsername();
             String blackUser = game.blackUsername() == null ? "empty" : game.blackUsername();
-            System.out.println("Name: " + game.gameName() + " - White Player: " + whiteUser
-                    + " - Black Player: " + blackUser + " - ID: " + game.gameID());
+            indexIdMap.put(index, game.gameID());
+            System.out.println("Game #" + index + " - Name: " + game.gameName() + " - White Player: " + whiteUser
+                    + " - Black Player: " + blackUser);
+            index += 1;
         }
     }
 
@@ -136,24 +144,35 @@ public class ChessClient {
         try {
             assertSignedIn();
             if (params.length == 2) {
-                int gameID = Integer.parseInt(params[0]);
+                int gameIndex = Integer.parseInt(params[0]);
+                if (!indexIdMap.containsKey(gameIndex)) {
+                    return ("Index " + gameIndex + " does not exist");
+                }
+                int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, params[1], currentUserData.username(), currentUserData.authToken());
                 CreateResult result = sf.joinGame(request);
-                printBoard(result.board(), WHITE);
+                if (params[1].toUpperCase().strip().equals("white")) {
+                    printBoard(result.board(), WHITE);
+                } else {
+                    printBoard(result.board(), BLACK);
+                }
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
                 return String.format("You have joined the game %s as %s", params[0], params[1]);
             }
+        } catch (NumberFormatException ex) {
+            return "Input " + params[0] + " is invalid, please input a number";
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
         }
-        return "You are not logged in";
+        throw new ResponseException(ResponseException.Code.ClientError, "Expected: join <GAME#> [WHITE | BLACK]");
     }
 
     public String observeGame(String... params) throws Exception {
         try {
             assertSignedIn();
             if (params.length == 1) {
-                int gameID = Integer.parseInt(params[0]);
+                int gameIndex = Integer.parseInt(params[0]);
+                int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, "watch", currentUserData.username(), currentUserData.authToken());
                 CreateResult result = sf.joinGame(request);
                 printBoard(result.board(), WHITE);
@@ -163,7 +182,7 @@ public class ChessClient {
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
         }
-        return "You are not logged in";
+        throw new ResponseException(ResponseException.Code.ClientError, "Expected: observe <GAME#>");
     }
 
     public String help() {
@@ -178,8 +197,8 @@ public class ChessClient {
         return """
                 - create <NAME>
                 - list
-                - join <ID> [WHITE | BLACK]
-                - observe <ID>
+                - join <GAME#> [WHITE | BLACK]
+                - observe <GAME#>
                 - logout
                 - quit
                 - help
@@ -193,22 +212,30 @@ public class ChessClient {
     }
 
     private void printPrompt() {
-        System.out.print("\n" + SET_TEXT_COLOR_BLACK + ">>> " + SET_TEXT_COLOR_BLUE);
+        System.out.print("\n" + SET_TEXT_COLOR_BLACK + ">>> " + SET_TEXT_COLOR_WHITE);
     }
 
     private void printBoard(ChessBoard board, ChessGame.TeamColor teamColor) {
         boolean isWhite = teamColor == WHITE;
+        ChessGame.TeamColor pieceColor = null;
         String[] columns = {"a", "b", "c", "d", "e", "f", "g", "h"};
         printHeader(columns, isWhite);
         for (int i=0; i<8 ; i++) {
             int row = isWhite ? 8 - i : 1 + i ;
             System.out.print(SET_BG_COLOR_DARK_GREY + " " + row + " " + RESET_BG_COLOR);
             for (int j=0; j<8 ; j++) {
-                boolean lightSquare = isWhite ? (i + j) % 2 == 1 : (8-i + 8-j) % 2 == 1;
-                String bg = lightSquare ? SET_BG_COLOR_BLACK : SET_BG_COLOR_WHITE;
-                ChessPiece piece = isWhite ? board.getPiece(new ChessPosition(i+1, j+1))
-                : board.getPiece(new ChessPosition(8-i, 8-j));
-                System.out.print(bg + pieceIcon(piece) + RESET_BG_COLOR);
+                int col = isWhite ? 1 + j : 8 - j;
+                boolean lightSquare = (row + col) % 2 == 1;
+                String bg = lightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_BLACK;
+                ChessPiece piece = board.getPiece(new ChessPosition(row, col));
+                if (piece != null) {
+                    pieceColor = piece.getTeamColor();
+                }
+                if (pieceColor == WHITE) {
+                    System.out.print(SET_TEXT_COLOR_RED + bg + pieceIcon(piece) + RESET_BG_COLOR + SET_TEXT_COLOR_WHITE);
+                } else {
+                    System.out.print(SET_TEXT_COLOR_BLUE + bg + pieceIcon(piece) + RESET_BG_COLOR + SET_TEXT_COLOR_WHITE);
+                }
             }
             System.out.println(SET_BG_COLOR_DARK_GREY + " " + row + " " + RESET_BG_COLOR);
         }

@@ -14,4 +14,5 @@ public class ClientMain {
     }
 }
 
-//Do not show game ID
+//when join game as black print board from black side
+//make quit actually quit
