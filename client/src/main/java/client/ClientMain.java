@@ -13,6 +13,3 @@ public class ClientMain {
         }
     }
 }
-
-//when join game as black print board from black side
-//make quit actually quit
