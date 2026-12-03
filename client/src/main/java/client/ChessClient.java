@@ -223,7 +223,9 @@ public class ChessClient {
                 CreateResult result = sf.joinGame(request);
                 printBoard(result.board(), WHITE);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
-                return String.format("You are observing game %s", params[0]);
+                System.out.printf("You are observing game %s\n", params[0]);
+                runGame();
+                return String.format("You stopped observing game %s", params[0]);
             }
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
