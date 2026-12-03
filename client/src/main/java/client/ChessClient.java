@@ -16,6 +16,7 @@ import static ui.EscapeSequences.*;
 public class ChessClient {
     private final ServerFacade sf;
     private RegisterResult currentUserData;
+    ChessGame.TeamColor currentTeamColor;
     private State state = State.LOGGEDOUT;
     int index = 1;
     Map<Integer, Integer> indexIdMap = new HashMap<>();
@@ -36,6 +37,8 @@ public class ChessClient {
         Scanner scanner = new Scanner(System.in);
         EvalResult result = new EvalResult.EvalString("");
         while (!result.equals(new EvalResult.EvalString("quit"))) {
+            playing = false;
+            currentTeamColor = null;
             printPrompt();
             String line = scanner.nextLine();
             result = eval(line);
@@ -51,14 +54,14 @@ public class ChessClient {
         }
     }
 
-    public void runGame() {
+    public void runGame(ChessBoard board, ChessGame.TeamColor teamColor) {
         System.out.print(gameHelp());
         Scanner scanner = new Scanner(System.in);
         EvalResult result = new EvalResult.EvalString("");
         while (!result.equals(new EvalResult.EvalString("leave"))) {
             printPrompt();
             String line = scanner.nextLine();
-            result = gameEval(line);
+            result = gameEval(line, board, teamColor);
             try {
                 switch (result) {
                     case EvalResult.EvalString s -> System.out.println(s.text());
@@ -105,19 +108,23 @@ public class ChessClient {
         }
     }
 
-    public EvalResult gameEval(String input) {
+    public EvalResult gameEval(String input, ChessBoard board, ChessGame.TeamColor teamColor) {
         try {
+            EvalResult result = new EvalResult.EvalString("");
             String[] tokens = input.toLowerCase().split(" ");
             String cmd = (tokens.length > 0) ? tokens[0] : "help";
             String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
-            return switch (cmd) {
-                case "move" -> new EvalResult.EvalString("leave");
-                case "legal" -> new EvalResult.EvalString("leave");
-                case "redraw" -> new EvalResult.EvalString("leave");
-                case "resign" -> new EvalResult.EvalString("leave");
-                case "leave" -> new EvalResult.EvalString("leave");
+            switch (cmd) {
+                case "move" -> result = new EvalResult.EvalString("leave");
+                case "legal" -> result = new EvalResult.EvalString("leave");
+                case "redraw" -> {
+                    printBoard(board, teamColor);
+                }
+                case "resign" -> result = new EvalResult.EvalString("leave");
+                case "leave" -> result = new EvalResult.EvalString("leave");
                 default -> new EvalResult.EvalString(gameHelp());
-            };
+            }
+            return result;
         } catch (Exception ex) {
             return new EvalResult.EvalString(ex.getMessage());
         }
@@ -183,6 +190,7 @@ public class ChessClient {
         try {
             assertSignedIn();
             if (params.length == 2) {
+                playing = true;
                 int gameIndex = Integer.parseInt(params[0]);
                 if (!indexIdMap.containsKey(gameIndex)) {
                     return ("Index " + gameIndex + " does not exist");
@@ -192,17 +200,17 @@ public class ChessClient {
                 CreateResult result = sf.joinGame(request);
                 if (params[1].toUpperCase().strip().equals("white")) {
                     printBoard(result.board(), WHITE);
+                    currentTeamColor = WHITE;
                 } else {
                     printBoard(result.board(), BLACK);
+                    currentTeamColor = BLACK;
                 }
                 /*
                 Send move to web socket facade, not server facade
                 */
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
-                playing = true;
                 System.out.printf("You have joined game %s as %s\n", params[0], params[1]);
-                runGame();
-                playing = false;
+                runGame(result.board(), currentTeamColor);
                 return String.format("You have left game %s", params[0]);
             }
         } catch (NumberFormatException ex) {
@@ -224,7 +232,7 @@ public class ChessClient {
                 printBoard(result.board(), WHITE);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
                 System.out.printf("You are observing game %s\n", params[0]);
-                runGame();
+                runGame(result.board(), WHITE);
                 return String.format("You stopped observing game %s", params[0]);
             }
         } catch (ResponseException ex) {
@@ -256,8 +264,8 @@ public class ChessClient {
     public String gameHelp() {
         if (playing) {
             return """
-                    - move <START (row, column)>, <END (row, column)>
-                    - legal <START (row, column)>
+                    - move <START_ROW_NUMBER>, <START_COLUMN_LETTER>, <END_ROW_NUMBER>, <END_COLUMN_LETTER>
+                    - legal <START_ROW_NUMBER>, <START_COLUMN_LETTER>
                     - redraw
                     - leave
                     - resign
@@ -266,7 +274,7 @@ public class ChessClient {
         }
         return """
                 - redraw
-                - legal <START (row, column)>
+                - legal <START_ROW_NUMBER>, <START_COLUMN_LETTER>
                 - leave
                 - help
                 """;

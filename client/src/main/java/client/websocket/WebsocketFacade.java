@@ -1,11 +1,10 @@
-/*
 package client.websocket;
 
 import com.google.gson.Gson;
-import exception.ResponseException;
-import remote.NotificationObserver;
-import webSocketMessages.Action;
-import webSocketMessages.Notification;
+import client.exceptions.*;
+import client.websocket.NotificationObserver;
+import websocket.Action;
+import websocket.Notification;
 
 import jakarta.websocket.*;
 
@@ -13,9 +12,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 
-//need to extend Endpoint for websocket to work properly
-public class WebSocketFacade extends Endpoint {
-
+public class WebsocketFacade extends Endpoint {
     Session session;
     NotificationObserver notificationObserver;
 
@@ -38,10 +35,6 @@ public class WebSocketFacade extends Endpoint {
         }
     }
 
-    //Endpoint requires this method, but you don't have to do anything
-    @Override
-    public void onOpen(Session session, EndpointConfig endpointConfig) {
-    }
 
     public void makeMove(String visitorName) throws ResponseException {
         //makes the move by updating the databases
@@ -53,14 +46,7 @@ public class WebSocketFacade extends Endpoint {
         }
     }
 
-    public void leavePetShop(String visitorName) throws ResponseException {
-        try {
-            var action = new Action(Action.Type.EXIT, visitorName);
-            this.session.getBasicRemote().sendText(new Gson().toJson(action));
-        } catch (IOException ex) {
-            throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
-        }
+    @Override
+    public void onOpen(Session session, EndpointConfig endpointConfig) {
     }
-
 }
-*/
