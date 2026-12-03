@@ -7,6 +7,7 @@ import com.google.gson.Gson;
 import services.*;
 import static dataaccess.sql.SQLAuthDataAccess.*;
 import static dataaccess.sql.SQLGameDataAccess.*;
+import server.websocket.*;
 
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.Map;
 public class Server {
     private final Javalin javalin;
     private final Gson serializer = new Gson();
+    private final WebSocketHandler webSocketHandler;
 
     public Server() {
         try {
@@ -21,6 +23,7 @@ public class Server {
         } catch (DataAccessException e) {
             throw new RuntimeException();
         }
+        webSocketHandler = new WebSocketHandler(new ConnectionManager());
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
         javalin.exception(BadRequestException.class, (e, ctx) ->
                 ctx.status(400).result(errorJson("Error: bad request")));
@@ -97,6 +100,11 @@ public class Server {
             GameData gameData = getGameData(joinGameInput.gameID());
             ctx.status(200).result(serializer.toJson(Map.of("gameID", gameData.gameID(),
                     "gameName", gameData.gameName(), "board", gameData.game().getBoard())));
+        });
+        javalin.ws("/ws", ws-> {
+            ws.onConnect(webSocketHandler);
+            ws.onMessage(webSocketHandler);
+            ws.onClose(webSocketHandler);
         });
     }
 

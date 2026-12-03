@@ -1,20 +1,14 @@
 package server.websocket;
 
 import com.google.gson.Gson;
-import io.javalin.websocket.WsCloseContext;
-import io.javalin.websocket.WsCloseHandler;
-import io.javalin.websocket.WsConnectContext;
-import io.javalin.websocket.WsConnectHandler;
-import io.javalin.websocket.WsMessageContext;
-import io.javalin.websocket.WsMessageHandler;
-import websocket.Action;
-import websocket.Notification;
+import io.javalin.websocket.*;
+import websocket.*;
 
-public class WebsocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
+public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
     private final ConnectionManager connections;
 
-    public WebsocketHandler(ConnectionManager connections) {
+    public WebSocketHandler(ConnectionManager connections) {
         this.connections = connections;
     }
 
@@ -42,20 +36,15 @@ public class WebsocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     private void enter(String visitorName, Connection connection) {
         connections.add(connection, visitorName);
-        var message = String.format("%s is in the shop", visitorName);
+        var message = String.format("%s joined the game", visitorName);
         var notification = new Notification(Notification.Type.ARRIVAL, message);
         connections.broadcastAll(connection, notification);
     }
 
-    /**
-     * Used by both an explicit EXIT and a dropped socket. The name comes from the
-     * recorded ENTER rather than the client, and nothing is announced for a
-     * connection that never entered or has already left.
-     */
     private void leave(Connection connection) {
         String visitorName = connections.remove(connection);
         if (visitorName != null) {
-            var message = String.format("%s left the shop", visitorName);
+            var message = String.format("%s left the game", visitorName);
             var notification = new Notification(Notification.Type.DEPARTURE, message);
             connections.broadcastAll(notification);
         }
@@ -64,11 +53,6 @@ public class WebsocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     @Override
     public void petRescued(Pet pet) {
         makeNoise(String.format("%s was rescued and says %s", pet.name(), pet.sound()));
-    }
-
-    @Override
-    public void petAdopted(Pet pet) {
-        makeNoise(String.format("%s was adopted and says %s", pet.name(), pet.sound()));
     }
 */
     private void makeNoise(String message) {

@@ -8,6 +8,7 @@ import java.util.Scanner;
 import chess.*;
 import client.exceptions.*;
 import client.model.*;
+import client.websocket.*;
 import model.*;
 
 import static chess.ChessGame.TeamColor.*;
@@ -15,6 +16,7 @@ import static ui.EscapeSequences.*;
 
 public class ChessClient {
     private final ServerFacade sf;
+    private final WebSocketFacade ws;
     private RegisterResult currentUserData;
     ChessGame.TeamColor currentTeamColor;
     private State state = State.LOGGEDOUT;
@@ -26,8 +28,9 @@ public class ChessClient {
         record EvalList(ListGamesResult list) implements EvalResult {}
     }
 
-    public ChessClient(String serverUrl) {
+    public ChessClient(String serverUrl) throws ResponseException {
         sf = new ServerFacade(serverUrl);
+        ws = new WebSocketFacade(serverUrl, notificationObserver);
         currentUserData = new RegisterResult(null, null);
     }
 
@@ -54,14 +57,14 @@ public class ChessClient {
         }
     }
 
-    public void runGame(ChessBoard board, ChessGame.TeamColor teamColor) {
+    public void runGame(int gameID, ChessBoard board, ChessGame.TeamColor teamColor) {
         System.out.print(gameHelp());
         Scanner scanner = new Scanner(System.in);
         EvalResult result = new EvalResult.EvalString("");
         while (!result.equals(new EvalResult.EvalString("leave"))) {
             printPrompt();
             String line = scanner.nextLine();
-            result = gameEval(line, board, teamColor);
+            result = gameEval(gameID, line, board, teamColor);
             try {
                 switch (result) {
                     case EvalResult.EvalString s -> System.out.println(s.text());
@@ -108,14 +111,14 @@ public class ChessClient {
         }
     }
 
-    public EvalResult gameEval(String input, ChessBoard board, ChessGame.TeamColor teamColor) {
+    public EvalResult gameEval(int gameID, String input, ChessBoard board, ChessGame.TeamColor teamColor) {
         try {
             EvalResult result = new EvalResult.EvalString("");
             String[] tokens = input.toLowerCase().split(" ");
             String cmd = (tokens.length > 0) ? tokens[0] : "help";
             String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
             switch (cmd) {
-                case "move" -> result = new EvalResult.EvalString("leave");
+                case "move" -> result = new EvalResult.EvalString(makeMove(gameID, board, teamColor, params));
                 case "legal" -> result = new EvalResult.EvalString("leave");
                 case "redraw" -> {
                     printBoard(board, teamColor);
@@ -205,12 +208,9 @@ public class ChessClient {
                     printBoard(result.board(), BLACK);
                     currentTeamColor = BLACK;
                 }
-                /*
-                Send move to web socket facade, not server facade
-                */
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
                 System.out.printf("You have joined game %s as %s\n", params[0], params[1]);
-                runGame(result.board(), currentTeamColor);
+                runGame(gameID, result.board(), currentTeamColor);
                 return String.format("You have left game %s", params[0]);
             }
         } catch (NumberFormatException ex) {
@@ -231,14 +231,45 @@ public class ChessClient {
                 CreateResult result = sf.joinGame(request);
                 printBoard(result.board(), WHITE);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
+                ws.enter(currentUserData.username());
                 System.out.printf("You are observing game %s\n", params[0]);
-                runGame(result.board(), WHITE);
+                runGame(gameID, result.board(), WHITE);
                 return String.format("You stopped observing game %s", params[0]);
             }
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
         }
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: observe <GAME#>");
+    }
+
+    public String makeMove(int gameID, ChessBoard board, ChessGame.TeamColor teamColor, String... params) throws Exception {
+        try {
+            assertPlaying();
+            if (params.length == 8) {
+                int startColumn = letterToNumber(params[2]);
+                int endColumn = letterToNumber(params[4]);
+                ws.makeMove(gameID, currentUserData.authToken(), startColumn, Integer.parseInt(params[3]), endColumn, Integer.parseInt(params[5]));
+                printBoard(board, teamColor);
+                return String.format("You made the move (%s, %s) to (%s, %s)", params[2], params[3], params[4], params[5]);
+            }
+        } catch (ResponseException ex) {
+            throw new ResponseException(ResponseException.Code.ClientError, "You are not a players");
+        }
+        throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>");
+    }
+
+    public int letterToNumber(String letter) {
+        return switch (letter) {
+            case "a" -> 1;
+            case "b" -> 2;
+            case "c" -> 3;
+            case "d" -> 4;
+            case "e" -> 5;
+            case "f" -> 6;
+            case "g" -> 7;
+            case "h" -> 8;
+            default -> 0;
+        };
     }
 
     public String help() {
@@ -264,8 +295,8 @@ public class ChessClient {
     public String gameHelp() {
         if (playing) {
             return """
-                    - move <START_ROW_NUMBER>, <START_COLUMN_LETTER>, <END_ROW_NUMBER>, <END_COLUMN_LETTER>
-                    - legal <START_ROW_NUMBER>, <START_COLUMN_LETTER>
+                    - move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>
+                    - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>,
                     - redraw
                     - leave
                     - resign
@@ -274,7 +305,7 @@ public class ChessClient {
         }
         return """
                 - redraw
-                - legal <START_ROW_NUMBER>, <START_COLUMN_LETTER>
+                - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>,
                 - leave
                 - help
                 """;
@@ -283,6 +314,12 @@ public class ChessClient {
     private void assertSignedIn() throws Exception {
         if (state == State.LOGGEDOUT) {
             throw new ResponseException(ResponseException.Code.ClientError, "You must log in");
+        }
+    }
+
+    private void assertPlaying() throws Exception {
+        if (!playing) {
+            throw new ResponseException(ResponseException.Code.ClientError, "You are not a player");
         }
     }
 

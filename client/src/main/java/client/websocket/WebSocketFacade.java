@@ -2,21 +2,21 @@ package client.websocket;
 
 import com.google.gson.Gson;
 import client.exceptions.*;
-import client.websocket.NotificationObserver;
 import websocket.Action;
 import websocket.Notification;
 
 import jakarta.websocket.*;
+import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 
-public class WebsocketFacade extends Endpoint {
+public class WebSocketFacade extends Endpoint {
     Session session;
     NotificationObserver notificationObserver;
 
-    public WebsocketFacade(String url, NotificationObserver notificationObserver) throws ResponseException {
+    public WebSocketFacade(String url, NotificationObserver notificationObserver) throws ResponseException {
         try {
             url = url.replace("http", "ws");
             URI socketURI = new URI(url + "/ws");
@@ -35,12 +35,21 @@ public class WebsocketFacade extends Endpoint {
         }
     }
 
-
-    public void makeMove(String visitorName) throws ResponseException {
-        //makes the move by updating the databases
+    public void enter(String visitorName) throws ResponseException {
         try {
             var action = new Action(Action.Type.ENTER, visitorName);
             this.session.getBasicRemote().sendText(new Gson().toJson(action));
+        } catch (IOException ex) {
+            throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
+        }
+    }
+
+
+    public void makeMove(int gameID, String authToken, int sCol, int sRow, int eCol, int eRow) throws ResponseException {
+        //makes the move by updating the databases
+        try {
+            var command = new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID);
+            this.session.getBasicRemote().sendText(new Gson().toJson(command));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }
