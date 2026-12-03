@@ -19,6 +19,7 @@ public class ChessClient {
     private State state = State.LOGGEDOUT;
     int index = 1;
     Map<Integer, Integer> indexIdMap = new HashMap<>();
+    boolean playing = false;
     public sealed interface EvalResult {
         record EvalString(String text) implements EvalResult {}
         record EvalList(ListGamesResult list) implements EvalResult {}
@@ -38,6 +39,26 @@ public class ChessClient {
             printPrompt();
             String line = scanner.nextLine();
             result = eval(line);
+            try {
+                switch (result) {
+                    case EvalResult.EvalString s -> System.out.println(s.text());
+                    case EvalResult.EvalList l    -> clientListGames(l);
+                }
+            } catch (Throwable e){
+                var msg = e.toString();
+                System.out.print(msg);
+            }
+        }
+    }
+
+    public void runGame() {
+        System.out.print(gameHelp());
+        Scanner scanner = new Scanner(System.in);
+        EvalResult result = new EvalResult.EvalString("");
+        while (!result.equals(new EvalResult.EvalString("leave"))) {
+            printPrompt();
+            String line = scanner.nextLine();
+            result = gameEval(line);
             try {
                 switch (result) {
                     case EvalResult.EvalString s -> System.out.println(s.text());
@@ -78,6 +99,24 @@ public class ChessClient {
                 case "observe" -> new EvalResult.EvalString(observeGame(params));
                 case "quit" -> new EvalResult.EvalString("quit");
                 default -> new EvalResult.EvalString(help());
+            };
+        } catch (Exception ex) {
+            return new EvalResult.EvalString(ex.getMessage());
+        }
+    }
+
+    public EvalResult gameEval(String input) {
+        try {
+            String[] tokens = input.toLowerCase().split(" ");
+            String cmd = (tokens.length > 0) ? tokens[0] : "help";
+            String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
+            return switch (cmd) {
+                case "move" -> new EvalResult.EvalString("leave");
+                case "legal" -> new EvalResult.EvalString("leave");
+                case "redraw" -> new EvalResult.EvalString("leave");
+                case "resign" -> new EvalResult.EvalString("leave");
+                case "leave" -> new EvalResult.EvalString("leave");
+                default -> new EvalResult.EvalString(gameHelp());
             };
         } catch (Exception ex) {
             return new EvalResult.EvalString(ex.getMessage());
@@ -156,8 +195,15 @@ public class ChessClient {
                 } else {
                     printBoard(result.board(), BLACK);
                 }
+                /*
+                Send move to web socket facade, not server facade
+                */
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
-                return String.format("You have joined the game %s as %s", params[0], params[1]);
+                playing = true;
+                System.out.printf("You have joined game %s as %s\n", params[0], params[1]);
+                runGame();
+                playing = false;
+                return String.format("You have left game %s", params[0]);
             }
         } catch (NumberFormatException ex) {
             return "Input " + params[0] + " is invalid, please input a number";
@@ -201,6 +247,25 @@ public class ChessClient {
                 - observe <GAME#>
                 - logout
                 - quit
+                - help
+                """;
+    }
+
+    public String gameHelp() {
+        if (playing) {
+            return """
+                    - move <START (row, column)>, <END (row, column)>
+                    - legal <START (row, column)>
+                    - redraw
+                    - leave
+                    - resign
+                    - help
+                    """;
+        }
+        return """
+                - redraw
+                - legal <START (row, column)>
+                - leave
                 - help
                 """;
     }

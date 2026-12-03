@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ConnectionManager {
     private final Map<Connection, String> visitors = new ConcurrentHashMap<>();
+    //Map gameID to list of user connections
 
     public void add(Connection connection, String visitorName) {
         visitors.put(connection, visitorName);
@@ -29,6 +30,7 @@ public class ConnectionManager {
     }
 
     public void broadcastAll(Connection excludeConnection, Notification notification) {
+        //broadcast to all in the list
         String msg = notification.toJson();
         for (Connection connection : visitors.keySet()) {
             if (connection.equals(excludeConnection)) {
