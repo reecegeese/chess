@@ -256,14 +256,11 @@ public class ChessClient implements NotificationObserver{
             ChessGame currentGame = currentGameData.game();
             assertYourTurn(teamColor, currentGame);
             ChessMove currentMove;
-            System.out.println(Arrays.toString(params));
             if (params.length == 4 || params.length == 5) {
                 int startColumn = letterToNumber(params[0]);
                 int endColumn = letterToNumber(params[2]);
                 ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[1]), startColumn);
                 ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[3]), endColumn);
-                System.out.println("Start: " + startPosition);
-                System.out.println("End: " + endPosition);
                 if (params.length == 5) {
                     ChessPiece.PieceType promote = stringToPieceType(params[4]);
                     currentMove = new ChessMove(startPosition, endPosition, promote);
@@ -273,7 +270,12 @@ public class ChessClient implements NotificationObserver{
                     currentGame.makeMove(currentMove);
                 }
                 ws.makeMove(currentUserData.username(), gameID, currentUserData.authToken(), currentMove);
-                printBoard(board, teamColor);
+                if (teamColor == WHITE) {
+                    currentGame.setTeamTurn(BLACK);
+                } else {
+                    currentGame.setTeamTurn(WHITE);
+                }
+                printBoard(currentGame.getBoard(), teamColor);
                 return String.format("You made the move (%s, %s) to (%s, %s)", params[0], params[1], params[2], params[3]);
             }
         } catch (ResponseException ex) {
@@ -282,7 +284,7 @@ public class ChessClient implements NotificationObserver{
         catch (UnauthorizedException ex) {
             throw new UnauthorizedException("It is not your turn");
         }
-        throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>");
+        throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>");
     }
 
     public String help() {
