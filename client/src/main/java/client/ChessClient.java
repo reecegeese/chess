@@ -10,11 +10,12 @@ import client.exceptions.*;
 import client.model.*;
 import client.websocket.*;
 import model.*;
+import websocket.Notification;
 
 import static chess.ChessGame.TeamColor.*;
 import static ui.EscapeSequences.*;
 
-public class ChessClient {
+public class ChessClient implements NotificationObserver{
     private final ServerFacade sf;
     private final WebSocketFacade ws;
     private RegisterResult currentUserData;
@@ -23,6 +24,17 @@ public class ChessClient {
     int index = 1;
     Map<Integer, Integer> indexIdMap = new HashMap<>();
     boolean playing = false;
+
+    @Override
+    public void notify(Notification notification) {
+        switch (notification.type()) {
+            case INFO -> System.out.println(notification.message());
+            case ARRIVAL -> System.out.println(notification.message());
+            case NOISE -> System.out.println(notification.message());
+            case DEPARTURE -> System.out.println(notification.message());
+        }
+    }
+
     public sealed interface EvalResult {
         record EvalString(String text) implements EvalResult {}
         record EvalList(ListGamesResult list) implements EvalResult {}
@@ -30,7 +42,7 @@ public class ChessClient {
 
     public ChessClient(String serverUrl) throws ResponseException {
         sf = new ServerFacade(serverUrl);
-        ws = new WebSocketFacade(serverUrl, notificationObserver);
+        ws = new WebSocketFacade(serverUrl, this);
         currentUserData = new RegisterResult(null, null);
     }
 

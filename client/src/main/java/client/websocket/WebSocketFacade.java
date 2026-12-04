@@ -39,6 +39,7 @@ public class WebSocketFacade extends Endpoint {
         try {
             var action = new Action(Action.Type.ENTER, visitorName);
             this.session.getBasicRemote().sendText(new Gson().toJson(action));
+            notificationObserver.notify(new Notification(Notification.Type.ARRIVAL, visitorName + " has joined the game"));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }
