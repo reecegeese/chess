@@ -132,7 +132,7 @@ public class ChessClient implements NotificationObserver{
                     ws.exit(currentUserData.username());
                     result = new EvalResult.EvalString("leave");
                 }
-                default -> new EvalResult.EvalString(gameHelp());
+                default -> result = new EvalResult.EvalString(gameHelp());
             }
             return result;
         } catch (Exception ex) {
