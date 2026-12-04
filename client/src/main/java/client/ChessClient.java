@@ -132,11 +132,12 @@ public class ChessClient implements NotificationObserver{
             switch (cmd) {
                 case "move" -> result = new EvalResult.EvalString(makeMove(gameID, board, teamColor, params));
                 case "legal" -> result = new EvalResult.EvalString("leave");
-                case "redraw" -> {
-                    printBoard(board, teamColor);
-                }
+                case "redraw" -> printBoard(board, teamColor);
                 case "resign" -> result = new EvalResult.EvalString("leave");
-                case "leave" -> result = new EvalResult.EvalString("leave");
+                case "leave" -> {
+                    ws.exit(currentUserData.username());
+                    result = new EvalResult.EvalString("leave");
+                }
                 default -> new EvalResult.EvalString(gameHelp());
             }
             return result;
@@ -221,6 +222,7 @@ public class ChessClient implements NotificationObserver{
                     currentTeamColor = BLACK;
                 }
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
+                ws.enter(currentUserData.username());
                 System.out.printf("You have joined game %s as %s\n", params[0], params[1]);
                 runGame(gameID, result.board(), currentTeamColor);
                 return String.format("You have left game %s", params[0]);

@@ -45,6 +45,16 @@ public class WebSocketFacade extends Endpoint {
         }
     }
 
+    public void exit(String visitorName) throws ResponseException {
+        try {
+            var action = new Action(Action.Type.EXIT, visitorName);
+            this.session.getBasicRemote().sendText(new Gson().toJson(action));
+            notificationObserver.notify(new Notification(Notification.Type.DEPARTURE, visitorName + " has left the game"));
+        } catch (IOException ex) {
+            throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
+        }
+    }
+
 
     public void makeMove(int gameID, String authToken, int sCol, int sRow, int eCol, int eRow) throws ResponseException {
         //makes the move by updating the databases
