@@ -56,8 +56,7 @@ public class WebSocketFacade extends Endpoint {
     }
 
 
-    public void makeMove(int gameID, String authToken, int sCol, int sRow, int eCol, int eRow) throws ResponseException {
-        //makes the move by updating the databases
+    public void makeMove(int gameID, String authToken) throws ResponseException {
         try {
             var command = new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));

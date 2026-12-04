@@ -13,13 +13,16 @@ import model.*;
 import websocket.Notification;
 
 import static chess.ChessGame.TeamColor.*;
+import static chess.ChessPiece.PieceType.*;
+import static dataaccess.sql.SQLGameDataAccess.*;
 import static ui.EscapeSequences.*;
 
 public class ChessClient implements NotificationObserver{
     private final ServerFacade sf;
     private final WebSocketFacade ws;
     private RegisterResult currentUserData;
-    ChessGame.TeamColor currentTeamColor;
+    private ChessGame.TeamColor currentTeamColor;
+    private GameData currentGameData;
     private State state = State.LOGGEDOUT;
     int index = 1;
     Map<Integer, Integer> indexIdMap = new HashMap<>();
@@ -71,6 +74,7 @@ public class ChessClient implements NotificationObserver{
 
     public void runGame(int gameID, ChessBoard board, ChessGame.TeamColor teamColor) {
         System.out.print(gameHelp());
+        currentGameData = getGameData(gameID);
         Scanner scanner = new Scanner(System.in);
         EvalResult result = new EvalResult.EvalString("");
         while (!result.equals(new EvalResult.EvalString("leave"))) {
@@ -259,17 +263,36 @@ public class ChessClient implements NotificationObserver{
     public String makeMove(int gameID, ChessBoard board, ChessGame.TeamColor teamColor, String... params) throws Exception {
         try {
             assertPlaying();
-            if (params.length == 8) {
-                int startColumn = letterToNumber(params[2]);
-                int endColumn = letterToNumber(params[4]);
-                ws.makeMove(gameID, currentUserData.authToken(), startColumn, Integer.parseInt(params[3]), endColumn, Integer.parseInt(params[5]));
+            if (params.length == 7 || params.length == 8) {
+                int startColumn = letterToNumber(params[3]);
+                int endColumn = letterToNumber(params[5]);
+                ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[4]), startColumn);
+                ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[6]), endColumn);
+                ChessGame currentGame = currentGameData.game();
+                if (params.length == 8) {
+                    ChessPiece.PieceType promote = stringToPieceType(params[7]);
+                    currentGame.makeMove(new ChessMove(startPosition, endPosition, promote));
+                } else {
+                    currentGame.makeMove(new ChessMove(startPosition, endPosition, null));
+                }
+                ws.makeMove(gameID, currentUserData.authToken());
                 printBoard(board, teamColor);
-                return String.format("You made the move (%s, %s) to (%s, %s)", params[2], params[3], params[4], params[5]);
+                return String.format("You made the move (%s, %s) to (%s, %s)", params[3], params[4], params[5], params[6]);
             }
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not a players");
         }
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>");
+    }
+
+    public ChessPiece.PieceType stringToPieceType(String promotionType) {
+        String promotionPiece = promotionType.toUpperCase();
+        return switch(promotionPiece) {
+            case "BISHOP" -> BISHOP;
+            case "KNIGHT" -> KNIGHT;
+            case "ROOK" -> ROOK;
+            default -> QUEEN;
+        };
     }
 
     public int letterToNumber(String letter) {
@@ -309,7 +332,7 @@ public class ChessClient implements NotificationObserver{
     public String gameHelp() {
         if (playing) {
             return """
-                    - move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>
+                    - move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>
                     - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>,
                     - redraw
                     - leave
