@@ -262,6 +262,8 @@ public class ChessClient implements NotificationObserver{
                 int endColumn = letterToNumber(params[2]);
                 ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[1]), startColumn);
                 ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[3]), endColumn);
+                System.out.println("Start: " + startPosition);
+                System.out.println("End: " + endPosition);
                 if (params.length == 5) {
                     ChessPiece.PieceType promote = stringToPieceType(params[4]);
                     currentMove = new ChessMove(startPosition, endPosition, promote);
@@ -335,7 +337,7 @@ public class ChessClient implements NotificationObserver{
     }
 
     private void assertYourTurn(ChessGame.TeamColor teamColor, ChessGame game) throws Exception {
-        if (teamColor == game.getTeamTurn()) {
+        if (teamColor != game.getTeamTurn()) {
             throw new UnauthorizedException("It is not your turn");
         }
     }
@@ -415,10 +417,11 @@ public class ChessClient implements NotificationObserver{
     public ChessPiece.PieceType stringToPieceType(String promotionType) {
         String promotionPiece = promotionType.toUpperCase();
         return switch(promotionPiece) {
+            case "QUEEN" -> QUEEN;
             case "BISHOP" -> BISHOP;
             case "KNIGHT" -> KNIGHT;
             case "ROOK" -> ROOK;
-            default -> QUEEN;
+            default -> null;
         };
     }
 
@@ -431,8 +434,7 @@ public class ChessClient implements NotificationObserver{
             case "e" -> 5;
             case "f" -> 6;
             case "g" -> 7;
-            case "h" -> 8;
-            default -> 0;
+            default -> 8;
         };
     }
 

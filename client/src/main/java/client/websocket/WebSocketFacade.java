@@ -61,10 +61,28 @@ public class WebSocketFacade extends Endpoint {
         try {
             var command = new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
-            notificationObserver.notify(new Notification(Notification.Type.INFO, visitorName + " has made the move " + move.getStartPosition() + " to " + move.getEndPosition()));
+            String startCol = numberToLetter(move.getStartPosition().getColumn());
+            int startRow = move.getStartPosition().getRow();
+            String EndCol = numberToLetter(move.getEndPosition().getColumn());
+            int EndRow = move.getEndPosition().getRow();
+            String message = String.format("%s has made the move (%s, %s) to (%s, %s)", visitorName, startCol, startRow, EndCol, EndRow);
+            notificationObserver.notify(new Notification(Notification.Type.INFO, message));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }
+    }
+
+    public String numberToLetter(int number) {
+        return switch (number) {
+            case 1 -> "a";
+            case 2 -> "b";
+            case 3 -> "c";
+            case 4 -> "d";
+            case 5 -> "e";
+            case 6 -> "f";
+            case 7 -> "g";
+            default -> "h";
+        };
     }
 
     @Override
