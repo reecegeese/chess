@@ -208,7 +208,7 @@ public class ChessClient implements NotificationObserver{
                 int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, params[1], currentUserData.username(), currentUserData.authToken());
                 CreateResult result = sf.joinGame(request);
-                if (params[1].toUpperCase().strip().equals("white")) {
+                if (params[1].toUpperCase().strip().equals("WHITE")) {
                     printBoard(result.board(), WHITE);
                     currentTeamColor = WHITE;
                 } else {
@@ -256,13 +256,14 @@ public class ChessClient implements NotificationObserver{
             ChessGame currentGame = currentGameData.game();
             assertYourTurn(teamColor, currentGame);
             ChessMove currentMove;
-            if (params.length == 7 || params.length == 8) {
-                int startColumn = letterToNumber(params[3]);
-                int endColumn = letterToNumber(params[5]);
-                ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[4]), startColumn);
-                ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[6]), endColumn);
-                if (params.length == 8) {
-                    ChessPiece.PieceType promote = stringToPieceType(params[7]);
+            System.out.println(Arrays.toString(params));
+            if (params.length == 4 || params.length == 5) {
+                int startColumn = letterToNumber(params[0]);
+                int endColumn = letterToNumber(params[2]);
+                ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[1]), startColumn);
+                ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[3]), endColumn);
+                if (params.length == 5) {
+                    ChessPiece.PieceType promote = stringToPieceType(params[4]);
                     currentMove = new ChessMove(startPosition, endPosition, promote);
                     currentGame.makeMove(currentMove);
                 } else {
@@ -271,7 +272,7 @@ public class ChessClient implements NotificationObserver{
                 }
                 ws.makeMove(currentUserData.username(), gameID, currentUserData.authToken(), currentMove);
                 printBoard(board, teamColor);
-                return String.format("You made the move (%s, %s) to (%s, %s)", params[3], params[4], params[5], params[6]);
+                return String.format("You made the move (%s, %s) to (%s, %s)", params[0], params[1], params[2], params[3]);
             }
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not a player");
