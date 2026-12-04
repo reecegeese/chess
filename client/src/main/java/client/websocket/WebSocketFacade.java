@@ -1,5 +1,6 @@
 package client.websocket;
 
+import chess.*;
 import com.google.gson.Gson;
 import client.exceptions.*;
 import websocket.Action;
@@ -56,10 +57,11 @@ public class WebSocketFacade extends Endpoint {
     }
 
 
-    public void makeMove(int gameID, String authToken) throws ResponseException {
+    public void makeMove(String visitorName, int gameID, String authToken, ChessMove move) throws ResponseException {
         try {
             var command = new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
+            notificationObserver.notify(new Notification(Notification.Type.INFO, visitorName + " has made the move " + move.getStartPosition() + " to " + move.getEndPosition()));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }

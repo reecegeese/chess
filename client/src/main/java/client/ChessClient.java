@@ -28,16 +28,6 @@ public class ChessClient implements NotificationObserver{
     Map<Integer, Integer> indexIdMap = new HashMap<>();
     boolean playing = false;
 
-    @Override
-    public void notify(Notification notification) {
-        switch (notification.type()) {
-            case INFO -> System.out.println(notification.message());
-            case ARRIVAL -> System.out.println(notification.message());
-            case NOISE -> System.out.println(notification.message());
-            case DEPARTURE -> System.out.println(notification.message());
-        }
-    }
-
     public sealed interface EvalResult {
         record EvalString(String text) implements EvalResult {}
         record EvalList(ListGamesResult list) implements EvalResult {}
@@ -263,50 +253,33 @@ public class ChessClient implements NotificationObserver{
     public String makeMove(int gameID, ChessBoard board, ChessGame.TeamColor teamColor, String... params) throws Exception {
         try {
             assertPlaying();
+            ChessGame currentGame = currentGameData.game();
+            assertYourTurn(teamColor, currentGame);
+            ChessMove currentMove;
             if (params.length == 7 || params.length == 8) {
                 int startColumn = letterToNumber(params[3]);
                 int endColumn = letterToNumber(params[5]);
                 ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[4]), startColumn);
                 ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[6]), endColumn);
-                ChessGame currentGame = currentGameData.game();
                 if (params.length == 8) {
                     ChessPiece.PieceType promote = stringToPieceType(params[7]);
-                    currentGame.makeMove(new ChessMove(startPosition, endPosition, promote));
+                    currentMove = new ChessMove(startPosition, endPosition, promote);
+                    currentGame.makeMove(currentMove);
                 } else {
-                    currentGame.makeMove(new ChessMove(startPosition, endPosition, null));
+                    currentMove = new ChessMove(startPosition, endPosition, null);
+                    currentGame.makeMove(currentMove);
                 }
-                ws.makeMove(gameID, currentUserData.authToken());
+                ws.makeMove(currentUserData.username(), gameID, currentUserData.authToken(), currentMove);
                 printBoard(board, teamColor);
                 return String.format("You made the move (%s, %s) to (%s, %s)", params[3], params[4], params[5], params[6]);
             }
         } catch (ResponseException ex) {
-            throw new ResponseException(ResponseException.Code.ClientError, "You are not a players");
+            throw new ResponseException(ResponseException.Code.ClientError, "You are not a player");
+        }
+        catch (UnauthorizedException ex) {
+            throw new UnauthorizedException("It is not your turn");
         }
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>");
-    }
-
-    public ChessPiece.PieceType stringToPieceType(String promotionType) {
-        String promotionPiece = promotionType.toUpperCase();
-        return switch(promotionPiece) {
-            case "BISHOP" -> BISHOP;
-            case "KNIGHT" -> KNIGHT;
-            case "ROOK" -> ROOK;
-            default -> QUEEN;
-        };
-    }
-
-    public int letterToNumber(String letter) {
-        return switch (letter) {
-            case "a" -> 1;
-            case "b" -> 2;
-            case "c" -> 3;
-            case "d" -> 4;
-            case "e" -> 5;
-            case "f" -> 6;
-            case "g" -> 7;
-            case "h" -> 8;
-            default -> 0;
-        };
     }
 
     public String help() {
@@ -357,6 +330,12 @@ public class ChessClient implements NotificationObserver{
     private void assertPlaying() throws Exception {
         if (!playing) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not a player");
+        }
+    }
+
+    private void assertYourTurn(ChessGame.TeamColor teamColor, ChessGame game) throws Exception {
+        if (teamColor == game.getTeamTurn()) {
+            throw new UnauthorizedException("It is not your turn");
         }
     }
 
@@ -430,5 +409,34 @@ public class ChessClient implements NotificationObserver{
                 case PAWN -> BLACK_PAWN;
             };
         };
+    }
+
+    public ChessPiece.PieceType stringToPieceType(String promotionType) {
+        String promotionPiece = promotionType.toUpperCase();
+        return switch(promotionPiece) {
+            case "BISHOP" -> BISHOP;
+            case "KNIGHT" -> KNIGHT;
+            case "ROOK" -> ROOK;
+            default -> QUEEN;
+        };
+    }
+
+    public int letterToNumber(String letter) {
+        return switch (letter) {
+            case "a" -> 1;
+            case "b" -> 2;
+            case "c" -> 3;
+            case "d" -> 4;
+            case "e" -> 5;
+            case "f" -> 6;
+            case "g" -> 7;
+            case "h" -> 8;
+            default -> 0;
+        };
+    }
+
+    @Override
+    public void notify(Notification notification) {
+        System.out.println(notification.message());
     }
 }
