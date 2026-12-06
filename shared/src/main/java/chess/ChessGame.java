@@ -7,12 +7,6 @@ import java.util.ArrayList;
 import static chess.ChessPiece.PieceType.*;
 import static chess.ChessGame.TeamColor.*;
 
-/**
- * A class that can manage a chess game, making moves on a board
- * <p>
- * Note: You can add to this class, but you may not alter
- * signature of the existing methods.
- */
 public class ChessGame {
     @Override
     public boolean equals(Object o) {
@@ -42,18 +36,10 @@ public class ChessGame {
         setTeamTurn(TeamColor.WHITE);
     }
 
-    /**
-     * @return Which team's turn it is
-     */
     public TeamColor getTeamTurn() {
         return team;
     }
 
-    /**
-     * Sets which teams turn it is
-     * //*
-     * //@param team the team whose turn it is
-     */
     public void setTeamTurn(TeamColor color) {
         if (color == TeamColor.WHITE) {
             team = TeamColor.WHITE;
@@ -62,22 +48,12 @@ public class ChessGame {
         }
     }
 
-    /**
-     * Enum identifying the 2 possible teams in a chess game
-     */
     public enum TeamColor {
         WHITE,
         BLACK,
         WATCH
     }
 
-    /**
-     * Gets all valid moves for a piece at the given location
-     *
-     * @param startPosition the piece to get valid moves for
-     * @return Set of valid moves for requested piece, or null if no piece at
-     * startPosition
-     */
     public Collection<ChessMove> validMoves(ChessPosition startPosition) {
         if (board.getPiece(startPosition) == null) {
             return null;
@@ -283,12 +259,6 @@ public class ChessGame {
         return false;
     }
 
-    /**
-     * Determines if the given team is in checkmate
-     *
-     * @param teamColor which team to check for checkmate
-     * @return True if the specified team is in checkmate
-     */
     /*Call valid moves on all pieces of teamColor
     If no valid moves for teamColor, teamCOlor is in checkmate
      */
@@ -326,13 +296,6 @@ public class ChessGame {
         return false;
     }
 
-    /**
-     * Determines if the given team is in stalemate, which here is defined as having
-     * no valid moves while not in check.
-     *
-     * @param teamColor which team to check for stalemate
-     * @return True if the specified team is in stalemate, otherwise false
-     */
     /*Call valid moves on all pieces of teamColor
     If no valid moves for teamColor and NOT in check, stalemate
      */
@@ -346,19 +309,9 @@ public class ChessGame {
         return false;
     }
 
-    /**
-     * Sets this game's chessboard to a given board
-     *
-     * @param board the new board to use
-     */
     public void setBoard(ChessBoard board) {
         this.board = board;
     }
 
-    /**
-     * Gets the current chessboard
-     *
-     * @return the chessboard
-     */
     public ChessBoard getBoard() { return board; }
 }

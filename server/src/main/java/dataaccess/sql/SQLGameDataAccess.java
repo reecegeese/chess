@@ -137,6 +137,23 @@ public class SQLGameDataAccess {
         }
     }
 
+    public static void deleteUser(String username, int gameID) {
+        try (var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword)) {
+            conn.setCatalog(databaseName);
+            String clearWhite = "UPDATE gameData SET whiteUsername = '' WHERE gameID = ? AND whiteUsername = ?";
+            String clearBlack = "UPDATE gameData SET blackUsername = '' WHERE gameID = ? AND blackUsername = ?";
+            for (String sql : new String[]{clearWhite, clearBlack}) {
+                try (var stmt = conn.prepareStatement(sql)) {
+                    stmt.setInt(1, gameID);
+                    stmt.setString(2, username);
+                    stmt.executeUpdate();
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     public static void deleteGameData() {
         //DataAccess -> Database
         try (var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword)) {

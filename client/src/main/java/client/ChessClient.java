@@ -134,10 +134,7 @@ public class ChessClient implements NotificationObserver{
                     System.out.println("Not yet implemented");
                     result = new EvalResult.EvalString("leave");
                 }
-                case "leave" -> {
-                    ws.exit(currentUserData.username(), currentGameData.gameID(), currentUserData.authToken());
-                    result = new EvalResult.EvalString("leave");
-                }
+                case "leave" -> result = new EvalResult.EvalString(leaveGame());
                 default -> result = new EvalResult.EvalString(gameHelp());
             }
             return result;
@@ -291,6 +288,17 @@ public class ChessClient implements NotificationObserver{
             throw new UnauthorizedException("It is not your turn");
         }
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>");
+    }
+
+    public String leaveGame() throws Exception {
+        try {
+            assertSignedIn();
+            deleteUser(currentUserData.username(), currentGameData.gameID());
+            ws.exit(currentUserData.username(), currentGameData.gameID(), currentUserData.authToken());
+            return "leave";
+        } catch (ResponseException ex) {
+            throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
+        }
     }
 
     public String help() {

@@ -54,7 +54,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     private void leave(Connection connection, LeaveCommand command) {
         connections.remove(connection);
         String message;
-        message = command.getVisitorName() + " left";
+        message = command.getVisitorName() + " left the game";
         var notification = new Notification(Notification.Type.DEPARTURE, message);
         connections.broadcastAll(connection, notification);
     }
@@ -63,7 +63,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         String message;
         message = String.format("%s has made the move (%s, %s) to (%s, %s)", command.getTeamColor(),
                 command.getParams()[0], command.getParams()[1], command.getParams()[2], command.getParams()[3]);
-        var notification = new Notification(Notification.Type.DEPARTURE, message);
+        var notification = new Notification(Notification.Type.INFO, message);
         connections.broadcastAll(connection, notification);
     }
 }
