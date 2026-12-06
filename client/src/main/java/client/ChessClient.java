@@ -62,7 +62,7 @@ public class ChessClient implements NotificationObserver{
         }
     }
 
-    public void runGame(int gameID, ChessBoard board, ChessGame.TeamColor teamColor) {
+    public void runGame(int gameID, ChessGame.TeamColor teamColor) {
         System.out.print(gameHelp());
         currentGameData = getGameData(gameID);
         Scanner scanner = new Scanner(System.in);
@@ -70,7 +70,7 @@ public class ChessClient implements NotificationObserver{
         while (!result.equals(new EvalResult.EvalString("leave"))) {
             printPrompt();
             String line = scanner.nextLine();
-            result = gameEval(gameID, line, board, teamColor);
+            result = gameEval(gameID, line, teamColor);
             try {
                 switch (result) {
                     case EvalResult.EvalString s -> System.out.println(s.text());
@@ -117,19 +117,25 @@ public class ChessClient implements NotificationObserver{
         }
     }
 
-    public EvalResult gameEval(int gameID, String input, ChessBoard board, ChessGame.TeamColor teamColor) {
+    public EvalResult gameEval(int gameID, String input, ChessGame.TeamColor teamColor) {
         try {
             EvalResult result = new EvalResult.EvalString("");
             String[] tokens = input.toLowerCase().split(" ");
             String cmd = (tokens.length > 0) ? tokens[0] : "help";
             String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
             switch (cmd) {
-                case "move" -> result = new EvalResult.EvalString(makeMove(gameID, board, teamColor, params));
-                case "legal" -> result = new EvalResult.EvalString("leave");
-                case "redraw" -> printBoard(board, teamColor);
-                case "resign" -> result = new EvalResult.EvalString("leave");
+                case "move" -> result = new EvalResult.EvalString(makeMove(gameID, teamColor, params));
+                case "legal" -> {
+                    System.out.println("Not yet implemented");
+                    result = new EvalResult.EvalString("leave");
+                }
+                case "redraw" -> printBoard(currentGameData.game().getBoard(), teamColor);
+                case "resign" -> {
+                    System.out.println("Not yet implemented");
+                    result = new EvalResult.EvalString("leave");
+                }
                 case "leave" -> {
-                    ws.exit(currentUserData.username());
+                    ws.exit(currentUserData.username(), currentGameData.gameID(), currentUserData.authToken());
                     result = new EvalResult.EvalString("leave");
                 }
                 default -> result = new EvalResult.EvalString(gameHelp());
@@ -216,9 +222,9 @@ public class ChessClient implements NotificationObserver{
                     currentTeamColor = BLACK;
                 }
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
-                ws.enter(currentUserData.username());
-                System.out.printf("You have joined game %s as %s\n", params[0], params[1]);
-                runGame(gameID, result.board(), currentTeamColor);
+                ws.enter(currentUserData.username(), currentTeamColor, currentUserData.authToken(), gameID);
+                System.out.println("You joined game " + gameIndex + " as " + currentTeamColor);
+                runGame(gameID, currentTeamColor);
                 return String.format("You have left game %s", params[0]);
             }
         } catch (NumberFormatException ex) {
@@ -239,9 +245,9 @@ public class ChessClient implements NotificationObserver{
                 CreateResult result = sf.joinGame(request);
                 printBoard(result.board(), WHITE);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
-                ws.enter(currentUserData.username());
-                System.out.printf("You are observing game %s\n", params[0]);
-                runGame(gameID, result.board(), WHITE);
+                ws.enter(currentUserData.username(), null, currentUserData.authToken(), gameID);
+                System.out.println("You are watching game " + gameIndex);
+                runGame(gameID, WHITE);
                 return String.format("You stopped observing game %s", params[0]);
             }
         } catch (ResponseException ex) {
@@ -250,7 +256,7 @@ public class ChessClient implements NotificationObserver{
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: observe <GAME#>");
     }
 
-    public String makeMove(int gameID, ChessBoard board, ChessGame.TeamColor teamColor, String... params) throws Exception {
+    public String makeMove(int gameID, ChessGame.TeamColor teamColor, String... params) throws Exception {
         try {
             assertPlaying();
             ChessGame currentGame = currentGameData.game();

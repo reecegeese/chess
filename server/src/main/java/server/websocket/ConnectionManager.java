@@ -18,11 +18,8 @@ public class ConnectionManager {
         visitors.put(connection, visitorName);
     }
 
-    /**
-     * @return the visitor's name, or null if the connection never entered
-     */
-    public String remove(Connection connection) {
-        return visitors.remove(connection);
+    public void remove(Connection connection) {
+        visitors.remove(connection);
     }
 
     public void broadcastAll(Notification notification) {

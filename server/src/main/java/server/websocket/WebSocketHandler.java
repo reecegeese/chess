@@ -1,8 +1,11 @@
 package server.websocket;
 
 import com.google.gson.Gson;
+import com.google.gson.*;
 import io.javalin.websocket.*;
 import websocket.*;
+import websocket.commands.*;
+import model.*;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
 
@@ -20,42 +23,43 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     @Override
     public void handleMessage(WsMessageContext ctx) {
-        Action action = new Gson().fromJson(ctx.message(), Action.class);
         var connection = new SessionConnection(ctx.session);
-        switch (action.type()) {
-            case ENTER -> enter(action.visitorName(), connection);
-            case EXIT -> leave(connection);
+        UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
+        switch (command.getCommandType()) {
+            case CONNECT -> connect(connection, new Gson().fromJson(ctx.message(), ConnectCommand.class));
+            case MAKE_MOVE -> move(connection, 0);
+            case LEAVE -> leave(connection, new Gson().fromJson(ctx.message(), LeaveCommand.class));
+            case RESIGN -> leave(connection, new Gson().fromJson(ctx.message(), LeaveCommand.class));
         }
     }
 
     @Override
     public void handleClose(WsCloseContext ctx) {
         System.out.println("Websocket closed");
-        leave(new SessionConnection(ctx.session));
+        leave(new SessionConnection(ctx.session), new LeaveCommand("", "", 1));
     }
 
-    private void enter(String visitorName, Connection connection) {
-        connections.add(connection, visitorName);
-        var message = String.format("%s joined the game", visitorName);
+    private void connect(Connection connection, ConnectCommand command) {
+        connections.add(connection, command.getVisitorName());
+        String message;
+        if (command.getTeamColor() == null) {
+            message = command.getVisitorName() + " is watching the game";
+        } else {
+            message = String.format("%s has joined the game as %s", command.getVisitorName(), command.getTeamColor());
+        }
         var notification = new Notification(Notification.Type.ARRIVAL, message);
         connections.broadcastAll(connection, notification);
     }
 
-    private void leave(Connection connection) {
-        String visitorName = connections.remove(connection);
-        if (visitorName != null) {
-            var message = String.format("%s left the game", visitorName);
-            var notification = new Notification(Notification.Type.DEPARTURE, message);
-            connections.broadcastAll(notification);
-        }
+    private void leave(Connection connection, LeaveCommand command) {
+        connections.remove(connection);
+        String message;
+        message = command.getVisitorName() + " left";
+        var notification = new Notification(Notification.Type.DEPARTURE, message);
+        connections.broadcastAll(connection, notification);
     }
-/*
-    @Override
-    public void petRescued(Pet pet) {
-        makeNoise(String.format("%s was rescued and says %s", pet.name(), pet.sound()));
-    }
-*/
-    private void makeNoise(String message) {
-        connections.broadcastAll(new Notification(Notification.Type.NOISE, message));
+
+    private void move(Connection connection, int gameID) {
+        //connections.add(connection, String.valueOf(gameID));
     }
 }
