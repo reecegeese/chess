@@ -3,12 +3,10 @@ package client.websocket;
 import chess.*;
 import com.google.gson.Gson;
 import client.exceptions.*;
-import model.ConnectCommand;
-import model.LeaveCommand;
+import model.*;
 import websocket.Notification;
 
 import jakarta.websocket.*;
-import websocket.commands.UserGameCommand;
 
 import java.io.IOException;
 import java.net.URI;
@@ -56,12 +54,10 @@ public class WebSocketFacade extends Endpoint {
 
     }
 
-    public void makeMove(String visitorName, int gameID, String authToken, ChessMove move) throws ResponseException {
+    public void makeMove(ChessGame.TeamColor teamColor, int gameID, String authToken, String... params) throws ResponseException {
         try {
-            var command = new UserGameCommand(UserGameCommand.CommandType.MAKE_MOVE, authToken, gameID);
+            var command = new MoveCommand(teamColor, authToken, gameID, params);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
-            //String message = String.format("%s has made the move (%s, %s) to (%s, %s)", visitorName, "tbd", "tbd", "tbd", "tbd");
-            //notificationObserver.notify(new Notification(Notification.Type.INFO, message));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }

@@ -275,7 +275,7 @@ public class ChessClient implements NotificationObserver{
                     currentMove = new ChessMove(startPosition, endPosition, null);
                     currentGame.makeMove(currentMove);
                 }
-                ws.makeMove(currentUserData.username(), gameID, currentUserData.authToken(), currentMove);
+                ws.makeMove(teamColor, gameID, currentUserData.authToken(), params);
                 if (teamColor == WHITE) {
                     currentGame.setTeamTurn(BLACK);
                 } else {

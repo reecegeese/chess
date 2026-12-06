@@ -27,7 +27,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
         switch (command.getCommandType()) {
             case CONNECT -> connect(connection, new Gson().fromJson(ctx.message(), ConnectCommand.class));
-            case MAKE_MOVE -> move(connection, 0);
+            case MAKE_MOVE -> move(connection, new Gson().fromJson(ctx.message(), MoveCommand.class));
             case LEAVE -> leave(connection, new Gson().fromJson(ctx.message(), LeaveCommand.class));
             case RESIGN -> leave(connection, new Gson().fromJson(ctx.message(), LeaveCommand.class));
         }
@@ -59,7 +59,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections.broadcastAll(connection, notification);
     }
 
-    private void move(Connection connection, int gameID) {
-        //connections.add(connection, String.valueOf(gameID));
+    private void move(Connection connection, MoveCommand command) {
+        String message;
+        message = String.format("%s has made the move (%s, %s) to (%s, %s)", command.getTeamColor(),
+                command.getParams()[0], command.getParams()[1], command.getParams()[2], command.getParams()[3]);
+        var notification = new Notification(Notification.Type.DEPARTURE, message);
+        connections.broadcastAll(connection, notification);
     }
 }
