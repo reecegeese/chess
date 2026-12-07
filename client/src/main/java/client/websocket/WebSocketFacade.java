@@ -3,8 +3,8 @@ package client.websocket;
 import chess.*;
 import com.google.gson.Gson;
 import client.exceptions.*;
+import websocket.messages.*;
 import model.*;
-import websocket.Notification;
 
 import jakarta.websocket.*;
 
@@ -27,8 +27,8 @@ public class WebSocketFacade extends Endpoint {
 
             // Set incoming message handler
             this.session.addMessageHandler(String.class, message -> {
-                Notification notification = new Gson().fromJson(message, Notification.class);
-                notificationObserver.notify(notification);
+                ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
+                notificationObserver.notify(serverMessage);
             });
         } catch (DeploymentException | IOException | URISyntaxException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());

@@ -3,8 +3,8 @@ package server.websocket;
 import com.google.gson.Gson;
 import com.google.gson.*;
 import io.javalin.websocket.*;
-import websocket.*;
 import websocket.commands.*;
+import websocket.messages.*;
 import model.*;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
@@ -47,23 +47,23 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         } else {
             message = String.format("%s has joined the game as %s", command.getVisitorName(), command.getTeamColor());
         }
-        var notification = new Notification(Notification.Type.ARRIVAL, message);
-        connections.broadcastAll(connection, notification);
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, message, command.getGameID());
+        connections.broadcastAll(connection, serverMessage);
     }
 
     private void leave(Connection connection, LeaveCommand command) {
         connections.remove(connection);
         String message;
         message = command.getVisitorName() + " left the game";
-        var notification = new Notification(Notification.Type.DEPARTURE, message);
-        connections.broadcastAll(connection, notification);
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message, command.getGameID());
+        connections.broadcastAll(connection, serverMessage);
     }
 
     private void move(Connection connection, MoveCommand command) {
         String message;
         message = String.format("%s has made the move (%s, %s) to (%s, %s)", command.getTeamColor(),
                 command.getParams()[0], command.getParams()[1], command.getParams()[2], command.getParams()[3]);
-        var notification = new Notification(Notification.Type.INFO, message);
-        connections.broadcastAll(connection, notification);
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, message, command.getGameID());
+        connections.broadcastAll(connection, serverMessage);
     }
 }

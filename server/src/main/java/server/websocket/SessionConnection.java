@@ -23,4 +23,11 @@ public record SessionConnection(Session session) implements Connection {
             session.getRemote().sendString(message);
         }
     }
+    @Override
+    public void sendGame(String message, Integer game) throws IOException {
+        synchronized (session) {
+            session.getRemote().sendString(message);
+            session.getRemote().sendString(String.format("%s", game));
+        }
+    }
 }

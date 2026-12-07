@@ -10,7 +10,7 @@ import client.exceptions.*;
 import client.model.*;
 import client.websocket.*;
 import model.*;
-import websocket.Notification;
+import websocket.messages.ServerMessage;
 
 import static chess.ChessGame.TeamColor.*;
 import static chess.ChessPiece.PieceType.*;
@@ -455,7 +455,7 @@ public class ChessClient implements NotificationObserver{
     }
 
     @Override
-    public void notify(Notification notification) {
-        System.out.println(notification.message());
+    public void notify(ServerMessage serverMessage) {
+        System.out.println(serverMessage.getMessage());
     }
 }

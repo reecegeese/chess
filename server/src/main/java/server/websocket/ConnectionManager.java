@@ -1,6 +1,7 @@
 package server.websocket;
 
-import websocket.Notification;
+import com.google.gson.Gson;
+import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.util.Map;
@@ -15,20 +16,24 @@ public class ConnectionManager {
     private final Map<Connection, String> visitors = new ConcurrentHashMap<>();
 
     public void add(Connection connection, String visitorName) {
-        visitors.put(connection, visitorName);
+        try {
+            visitors.put(connection, visitorName);
+        } catch (NullPointerException ex) {
+            visitors.put(connection, "");
+        }
     }
 
     public void remove(Connection connection) {
         visitors.remove(connection);
     }
 
-    public void broadcastAll(Notification notification) {
-        broadcastAll(null, notification);
+    public void broadcastAll(ServerMessage serverMessage) {
+        broadcastAll(null, serverMessage);
     }
 
-    public void broadcastAll(Connection excludeConnection, Notification notification) {
+    public void broadcastAll(Connection excludeConnection, ServerMessage serverMessage) {
         //broadcast to all users in the list
-        String msg = notification.toJson();
+        String msg = new Gson().toJson(serverMessage);
         for (Connection connection : visitors.keySet()) {
             if (connection.equals(excludeConnection)) {
                 continue;

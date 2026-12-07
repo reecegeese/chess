@@ -1,7 +1,7 @@
 package client.websocket;
 
-import websocket.Notification;
+import websocket.messages.*;
 
 public interface NotificationObserver {
-    void notify(Notification notification);
+    void notify(ServerMessage serverMessage);
 }
