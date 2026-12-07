@@ -9,24 +9,26 @@ import chess.*;
 import client.exceptions.*;
 import client.model.*;
 import client.websocket.*;
+import com.google.gson.Gson;
 import model.*;
 import websocket.messages.ServerMessage;
 
 import static chess.ChessGame.TeamColor.*;
 import static chess.ChessPiece.PieceType.*;
-import static dataaccess.sql.SQLGameDataAccess.*;
 import static ui.EscapeSequences.*;
+import static websocket.messages.ServerMessage.ServerMessageType.*;
 
 public class ChessClient implements NotificationObserver{
     private final ServerFacade sf;
     private final WebSocketFacade ws;
     private RegisterResult currentUserData;
     private ChessGame.TeamColor currentTeamColor;
-    private GameData currentGameData;
+    private ChessGame currentGame;
     private State state = State.LOGGEDOUT;
     int index = 1;
     Map<Integer, Integer> indexIdMap = new HashMap<>();
     boolean playing = false;
+    private final Gson gson = new Gson();
 
     public sealed interface EvalResult {
         record EvalString(String text) implements EvalResult {}
@@ -64,7 +66,6 @@ public class ChessClient implements NotificationObserver{
 
     public void runGame(int gameID, ChessGame.TeamColor teamColor) {
         System.out.print(gameHelp());
-        currentGameData = getGameData(gameID);
         Scanner scanner = new Scanner(System.in);
         EvalResult result = new EvalResult.EvalString("");
         while (!result.equals(new EvalResult.EvalString("leave"))) {
@@ -129,12 +130,12 @@ public class ChessClient implements NotificationObserver{
                     System.out.println("Not yet implemented");
                     result = new EvalResult.EvalString("leave");
                 }
-                case "redraw" -> printBoard(currentGameData.game().getBoard(), teamColor);
+                case "redraw" -> printBoard(currentGame.getBoard(), teamColor);
                 case "resign" -> {
                     System.out.println("Not yet implemented");
                     result = new EvalResult.EvalString("leave");
                 }
-                case "leave" -> result = new EvalResult.EvalString(leaveGame());
+                case "leave" -> result = new EvalResult.EvalString(leaveGame(gameID));
                 default -> result = new EvalResult.EvalString(gameHelp());
             }
             return result;
@@ -256,7 +257,6 @@ public class ChessClient implements NotificationObserver{
     public String makeMove(int gameID, ChessGame.TeamColor teamColor, String... params) throws Exception {
         try {
             assertPlaying();
-            ChessGame currentGame = currentGameData.game();
             assertYourTurn(teamColor, currentGame);
             ChessMove currentMove;
             if (params.length == 4 || params.length == 5) {
@@ -272,6 +272,7 @@ public class ChessClient implements NotificationObserver{
                     currentMove = new ChessMove(startPosition, endPosition, null);
                     currentGame.makeMove(currentMove);
                 }
+                System.out.println("Make move gameID: " + gameID);
                 ws.makeMove(teamColor, gameID, currentUserData.authToken(), params);
                 if (teamColor == WHITE) {
                     currentGame.setTeamTurn(BLACK);
@@ -290,11 +291,10 @@ public class ChessClient implements NotificationObserver{
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>");
     }
 
-    public String leaveGame() throws Exception {
+    public String leaveGame(int gameID) throws Exception {
         try {
             assertSignedIn();
-            deleteUser(currentUserData.username(), currentGameData.gameID());
-            ws.exit(currentUserData.username(), currentGameData.gameID(), currentUserData.authToken());
+            ws.exit(currentUserData.username(), gameID, currentUserData.authToken());
             return "leave";
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
@@ -457,5 +457,9 @@ public class ChessClient implements NotificationObserver{
     @Override
     public void notify(ServerMessage serverMessage) {
         System.out.println(serverMessage.getMessage());
+        if (serverMessage.getServerMessageType() == LOAD_GAME) {
+            currentGame = gson.fromJson(serverMessage.getGame(), ChessGame.class);
+            printBoard(currentGame.getBoard(), currentTeamColor);
+        }
     }
 }

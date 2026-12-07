@@ -32,22 +32,6 @@ public class SQLGameDataAccess {
         }
     }
 
-    public static boolean findGameByName(String gameName) {
-        //DataAccess -> Database
-        try (var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword)) {
-            conn.setCatalog(databaseName);
-            String findGame = "SELECT 1 FROM gameData WHERE gameName = ?";
-            try (var findStatement = conn.prepareStatement(findGame)) {
-                findStatement.setString(1, gameName);
-                try (var returnStatement = findStatement.executeQuery()) {
-                    return returnStatement.next();
-                }
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
     public static boolean findGameByID(int gameID) {
         //DataAccess -> Database
         try (var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword)) {
