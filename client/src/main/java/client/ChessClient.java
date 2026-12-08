@@ -213,10 +213,10 @@ public class ChessClient implements NotificationObserver{
                 JoinGameRequest request = new JoinGameRequest(gameID, params[1], currentUserData.username(), currentUserData.authToken());
                 CreateResult result = sf.joinGame(request);
                 if (params[1].toUpperCase().strip().equals("WHITE")) {
-                    printBoard(result.board(), WHITE);
+                    //printBoard(result.board(), WHITE);
                     currentTeamColor = WHITE;
                 } else {
-                    printBoard(result.board(), BLACK);
+                    //printBoard(result.board(), BLACK);
                     currentTeamColor = BLACK;
                 }
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
@@ -241,7 +241,7 @@ public class ChessClient implements NotificationObserver{
                 int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, "watch", currentUserData.username(), currentUserData.authToken());
                 CreateResult result = sf.joinGame(request);
-                printBoard(result.board(), WHITE);
+                //printBoard(result.board(), WHITE);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
                 ws.enter(currentUserData.username(), null, currentUserData.authToken(), gameID);
                 System.out.println("You are watching game " + gameIndex);
@@ -258,28 +258,8 @@ public class ChessClient implements NotificationObserver{
         try {
             assertPlaying();
             assertYourTurn(teamColor, currentGame);
-            ChessMove currentMove;
             if (params.length == 4 || params.length == 5) {
-                int startColumn = letterToNumber(params[0]);
-                int endColumn = letterToNumber(params[2]);
-                ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[1]), startColumn);
-                ChessPosition endPosition = new ChessPosition(Integer.parseInt(params[3]), endColumn);
-                if (params.length == 5) {
-                    ChessPiece.PieceType promote = stringToPieceType(params[4]);
-                    currentMove = new ChessMove(startPosition, endPosition, promote);
-                    currentGame.makeMove(currentMove);
-                } else {
-                    currentMove = new ChessMove(startPosition, endPosition, null);
-                    currentGame.makeMove(currentMove);
-                }
-                System.out.println("Make move gameID: " + gameID);
                 ws.makeMove(teamColor, gameID, currentUserData.authToken(), params);
-                if (teamColor == WHITE) {
-                    currentGame.setTeamTurn(BLACK);
-                } else {
-                    currentGame.setTeamTurn(WHITE);
-                }
-                printBoard(currentGame.getBoard(), teamColor);
                 return String.format("You made the move (%s, %s) to (%s, %s)", params[0], params[1], params[2], params[3]);
             }
         } catch (ResponseException ex) {
@@ -287,6 +267,8 @@ public class ChessClient implements NotificationObserver{
         }
         catch (UnauthorizedException ex) {
             throw new UnauthorizedException("It is not your turn");
+        } catch (InvalidMoveException ex) {
+            throw new InvalidMoveException("Invalid move");
         }
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>");
     }
@@ -438,19 +420,6 @@ public class ChessClient implements NotificationObserver{
             case "KNIGHT" -> KNIGHT;
             case "ROOK" -> ROOK;
             default -> null;
-        };
-    }
-
-    public int letterToNumber(String letter) {
-        return switch (letter) {
-            case "a" -> 1;
-            case "b" -> 2;
-            case "c" -> 3;
-            case "d" -> 4;
-            case "e" -> 5;
-            case "f" -> 6;
-            case "g" -> 7;
-            default -> 8;
         };
     }
 

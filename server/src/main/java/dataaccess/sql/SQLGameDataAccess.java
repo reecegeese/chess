@@ -32,6 +32,20 @@ public class SQLGameDataAccess {
         }
     }
 
+    public static void updateGameData(ChessGame game, int gameID) {
+        try (var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword)) {
+            conn.setCatalog(databaseName);
+            String updateData = "UPDATE gameData SET chessGame = ? WHERE gameID = ?";
+            try (var updateStatement = conn.prepareStatement(updateData)) {
+                updateStatement.setString(1, new Gson().toJson(game));
+                updateStatement.setInt(2, gameID);
+                updateStatement.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     public static boolean findGameByID(int gameID) {
         //DataAccess -> Database
         try (var conn = DriverManager.getConnection(connectionUrl, dbUsername, dbPassword)) {

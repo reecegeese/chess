@@ -49,4 +49,23 @@ public class ConnectionManager {
             }
         }
     }
+
+    public void broadcastYou(Connection onlyConnection, ServerMessage serverMessage) {
+        //broadcast to only you
+        String msg = new Gson().toJson(serverMessage);
+        for (Connection connection : visitors.keySet()) {
+            if (!connection.equals(onlyConnection)) {
+                continue;
+            }
+            if (!connection.isOpen()) {
+                visitors.remove(connection);
+                continue;
+            }
+            try {
+                connection.send(msg);
+            } catch (IOException ex) {
+                visitors.remove(connection);
+            }
+        }
+    }
 }

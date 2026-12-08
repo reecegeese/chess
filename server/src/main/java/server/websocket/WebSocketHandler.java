@@ -1,13 +1,15 @@
 package server.websocket;
 
-import chess.ChessGame;
-import com.google.gson.Gson;
+import chess.*;
 import com.google.gson.*;
 import io.javalin.websocket.*;
 import websocket.commands.*;
 import websocket.messages.*;
 import model.*;
 
+import java.io.IOException;
+
+import static chess.ChessPiece.PieceType.*;
 import static dataaccess.sql.SQLGameDataAccess.*;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
@@ -26,7 +28,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     @Override
-    public void handleMessage(WsMessageContext ctx) {
+    public void handleMessage(WsMessageContext ctx) throws InvalidMoveException, IOException {
         var connection = new SessionConnection(ctx.session);
         UserGameCommand command = gson.fromJson(ctx.message(), UserGameCommand.class);
         switch (command.getCommandType()) {
@@ -53,8 +55,10 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         ChessGame game = getGameData(command.getGameID()).game();
         String jsonString = gson.toJson(game);
-        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, message, jsonString);
-        connections.broadcastAll(null, serverMessage);
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message, jsonString);
+        var localMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, "", jsonString);
+        connections.broadcastYou(connection, localMessage);
+        connections.broadcastAll(connection, serverMessage);
     }
 
     private void leave(Connection connection, LeaveCommand command) {
@@ -68,13 +72,56 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections.broadcastAll(connection, serverMessage);
     }
 
-    private void move(Connection connection, MoveCommand command) {
+    private void move(Connection connection, MoveCommand command) throws InvalidMoveException, IOException {
         String message;
-        message = String.format("%s has made the move (%s, %s) to (%s, %s)", command.getTeamColor(),
-                command.getParams()[0], command.getParams()[1], command.getParams()[2], command.getParams()[3]);
+        ChessMove move;
+        String[] params = command.getParams();
+        int startRow = letterToNumber(params[0]);
+        int endRow = letterToNumber(params[2]);
+        ChessPosition startPos = new ChessPosition(Integer.parseInt(params[1]), startRow);
+        ChessPosition endPos = new ChessPosition(Integer.parseInt(params[3]), endRow);
         ChessGame game = getGameData(command.getGameID()).game();
+        if (params.length >= 5) {
+            move = new ChessMove(startPos, endPos, promotePiece(params[5]));
+        } else {
+            move = new ChessMove(startPos, endPos, null);
+        }
+        try {
+            game.makeMove(move);
+        } catch (InvalidMoveException er) {
+            var invalidMoveError = new ServerMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid move");
+            connections.broadcastYou(connection, invalidMoveError);
+            return;
+        }
+        message = String.format("%s has made the move (%s, %s) to (%s, %s)", command.getTeamColor(),
+                params[0], params[1], params[2], params[3]);
         String jsonString = gson.toJson(game);
-        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, message, jsonString);
+        updateGameData(game, command.getGameID());
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message, jsonString);
+        var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, "", jsonString);
         connections.broadcastAll(connection, serverMessage);
+        connections.broadcastAll(gameMessage);
+    }
+
+    public int letterToNumber(String letter) {
+        return switch (letter) {
+            case "a" -> 1;
+            case "b" -> 2;
+            case "c" -> 3;
+            case "d" -> 4;
+            case "e" -> 5;
+            case "f" -> 6;
+            case "g" -> 7;
+            default -> 8;
+        };
+    }
+
+    public ChessPiece.PieceType promotePiece(String piece) {
+        return switch (piece.toLowerCase()) {
+            case "rook" -> ROOK;
+            case "knight" -> KNIGHT;
+            case "bishop" -> BISHOP;
+            default -> QUEEN;
+        };
     }
 }

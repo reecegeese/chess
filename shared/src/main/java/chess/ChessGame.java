@@ -101,7 +101,7 @@ public class ChessGame {
             if (Objects.equals(legalMove, move)
                     && teamColor == teamTurn) {
                 //Execute move
-                //Is there is a promotion
+                //If there is a promotion
                 if (move.getPromotionPiece() != null) {
                     ChessPiece.PieceType promotionPiece = move.getPromotionPiece();
                     board.addPiece(endPosition, new ChessPiece(teamColor, promotionPiece));
