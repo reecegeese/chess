@@ -10,6 +10,7 @@ import model.*;
 import java.io.IOException;
 
 import static chess.ChessPiece.PieceType.*;
+import static dataaccess.sql.SQLAuthDataAccess.*;
 import static dataaccess.sql.SQLGameDataAccess.*;
 
 public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsCloseHandler {
@@ -48,15 +49,27 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     private void connect(Connection connection, ConnectCommand command) {
         connections.add(connection, command.getVisitorName());
         String message;
+        ChessGame game;
         if (command.getTeamColor() == null) {
             message = command.getVisitorName() + " is watching the game";
         } else {
             message = String.format("%s has joined the game as %s", command.getVisitorName(), command.getTeamColor());
         }
-        ChessGame game = getGameData(command.getGameID()).game();
+        if (!assertAuthExists(command.getAuthToken())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid auth token");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
+        try {
+            game = getGameData(command.getGameID()).game();
+        } catch (NullPointerException er) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid game ID");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
         String jsonString = gson.toJson(game);
-        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message, jsonString);
-        var localMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, "", jsonString);
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
+        var localMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
         connections.broadcastYou(connection, localMessage);
         connections.broadcastAll(connection, serverMessage);
     }
@@ -98,7 +111,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         String jsonString = gson.toJson(game);
         updateGameData(game, command.getGameID());
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message, jsonString);
-        var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, "", jsonString);
+        var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
         connections.broadcastAll(connection, serverMessage);
         connections.broadcastAll(gameMessage);
     }
@@ -123,5 +136,13 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             case "bishop" -> BISHOP;
             default -> QUEEN;
         };
+    }
+
+    public boolean assertAuthExists(String authToken) {
+        AuthData authData = getAuthData(authToken);
+        if (authData != null) {
+            return true;
+        }
+        return false;
     }
 }

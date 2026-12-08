@@ -11,6 +11,7 @@ import java.util.Objects;
 public class ServerMessage {
     ServerMessageType serverMessageType;
     String message;
+    ErrorMessage errorMessage;
     String game;
 
     public enum ServerMessageType {
@@ -22,6 +23,11 @@ public class ServerMessage {
     public ServerMessage(ServerMessageType type, String message) {
         this.serverMessageType = type;
         this.message = message;
+    }
+
+    public ServerMessage(ServerMessageType type, ErrorMessage errorMessage) {
+        this.serverMessageType = type;
+        this.errorMessage = errorMessage;
     }
 
     public ServerMessage(ServerMessageType type, String message, String game) {

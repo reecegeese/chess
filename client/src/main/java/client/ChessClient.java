@@ -257,6 +257,7 @@ public class ChessClient implements NotificationObserver{
     public String makeMove(int gameID, ChessGame.TeamColor teamColor, String... params) throws Exception {
         try {
             assertPlaying();
+            assertSignedIn();
             assertYourTurn(teamColor, currentGame);
             if (params.length == 4 || params.length == 5) {
                 ws.makeMove(teamColor, gameID, currentUserData.authToken(), params);

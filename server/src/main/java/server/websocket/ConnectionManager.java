@@ -1,7 +1,7 @@
 package server.websocket;
 
 import com.google.gson.Gson;
-import websocket.messages.ServerMessage;
+import websocket.messages.*;
 
 import java.io.IOException;
 import java.util.Map;
@@ -59,6 +59,20 @@ public class ConnectionManager {
             }
             if (!connection.isOpen()) {
                 visitors.remove(connection);
+                continue;
+            }
+            try {
+                connection.send(msg);
+            } catch (IOException ex) {
+                visitors.remove(connection);
+            }
+        }
+    }
+
+    public void broadcastError(Connection onlyConnection, ErrorMessage errorMessage) {
+        String msg = new Gson().toJson(errorMessage);
+        for (Connection connection : visitors.keySet()) {
+            if (!connection.equals(onlyConnection)) {
                 continue;
             }
             try {
