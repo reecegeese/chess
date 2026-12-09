@@ -55,7 +55,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         ChessGame game;
         String message;
-        if (command.getTeamColor() == null) {
+        if (command.getTeamColor() == WATCH) {
             message = command.getVisitorName() + " is watching the game";
         } else {
             message = String.format("%s has joined the game as %s", command.getVisitorName(), command.getTeamColor());

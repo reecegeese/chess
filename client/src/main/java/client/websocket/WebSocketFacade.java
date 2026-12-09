@@ -3,10 +3,7 @@ package client.websocket;
 import chess.*;
 import com.google.gson.Gson;
 import client.exceptions.*;
-import websocket.commands.ConnectCommand;
-import websocket.commands.LeaveCommand;
-import websocket.commands.MoveCommand;
-import websocket.commands.ResignCommand;
+import websocket.commands.*;
 import websocket.messages.*;
 
 import jakarta.websocket.*;
