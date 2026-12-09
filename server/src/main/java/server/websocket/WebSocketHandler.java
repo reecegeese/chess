@@ -36,7 +36,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             case CONNECT -> connect(connection, gson.fromJson(ctx.message(), ConnectCommand.class));
             case MAKE_MOVE -> move(connection, gson.fromJson(ctx.message(), MoveCommand.class));
             case LEAVE -> leave(connection, gson.fromJson(ctx.message(), LeaveCommand.class));
-            case RESIGN -> resign(gson.fromJson(ctx.message(), ResignCommand.class));
+            case RESIGN -> resign(connection, gson.fromJson(ctx.message(), ResignCommand.class));
         }
     }
 
@@ -84,8 +84,29 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections.broadcastAll(connection, serverMessage);
     }
 
-    private void resign(ResignCommand command) {
+    private void resign(Connection connection, ResignCommand command) {
         String visitorName = command.getVisitorName();
+        GameData gameData = getGameData(command.getGameID());
+        /*
+        if (gameData == null) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot resign because you are not a player");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
+        try {
+            command.getTeamColor();
+        } catch (NullPointerException er) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot resign because you are not a player");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
+        */
+        if (Objects.equals(visitorName, gameData.whiteUsername())
+                || Objects.equals(visitorName, gameData.blackUsername())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot resign because you are not a player");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
         String message = visitorName + " has resigned, " + command.getTeamColor() + " has won";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcastAll(serverMessage);
@@ -117,6 +138,17 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         } else if (game.getTeamTurn() == BLACK && !Objects.equals(username, gameData.blackUsername())) {
             var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot move opponent pieces");
             connections.broadcastError(connection, serverMessage);
+            return;
+        }
+        if (Objects.equals(username, gameData.whiteUsername()) && game.isInCheckmate(WHITE)) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot move because of checkmate");
+            connections.broadcastError(connection, serverMessage);
+            deleteGameByID(command.getGameID());
+            return;
+        } else if (Objects.equals(username, gameData.blackUsername()) && game.isInCheckmate(BLACK)){
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot move because of checkmate");
+            connections.broadcastError(connection, serverMessage);
+            deleteGameByID(command.getGameID());
             return;
         }
         try {
