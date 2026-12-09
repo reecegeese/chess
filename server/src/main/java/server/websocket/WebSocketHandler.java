@@ -36,7 +36,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             case CONNECT -> connect(connection, gson.fromJson(ctx.message(), ConnectCommand.class));
             case MAKE_MOVE -> move(connection, gson.fromJson(ctx.message(), MoveCommand.class));
             case LEAVE -> leave(connection, gson.fromJson(ctx.message(), LeaveCommand.class));
-            case RESIGN -> leave(connection, gson.fromJson(ctx.message(), LeaveCommand.class));
+            case RESIGN -> resign(gson.fromJson(ctx.message(), ResignCommand.class));
         }
     }
 
@@ -79,10 +79,16 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         String visitorName = command.getVisitorName();
         int gameID = command.getGameID();
         deleteUser(visitorName, gameID);
-        String message;
-        message = visitorName + " left the game";
+        String message = visitorName + " left the game";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcastAll(connection, serverMessage);
+    }
+
+    private void resign(ResignCommand command) {
+        String visitorName = command.getVisitorName();
+        String message = visitorName + " has resigned, " + command.getTeamColor() + " has won";
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
+        connections.broadcastAll(serverMessage);
     }
 
     private void move(Connection connection, MoveCommand command) {

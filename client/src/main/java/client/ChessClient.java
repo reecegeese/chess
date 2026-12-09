@@ -10,7 +10,6 @@ import client.exceptions.*;
 import client.model.*;
 import client.websocket.*;
 import com.google.gson.Gson;
-import model.*;
 import websocket.messages.ServerMessage;
 
 import static chess.ChessGame.TeamColor.*;
@@ -89,7 +88,7 @@ public class ChessClient implements NotificationObserver{
         System.out.print(confirmResignHelp());
         Scanner scanner = new Scanner(System.in);
         String result = "";
-        while (!result.equals("no") && !result.equals("you have resigned")) {
+        while (!result.equals("no") && !result.equals("yes")) {
             printPrompt();
             String line = scanner.nextLine();
             result = confirmResignEval(line, gameID);
@@ -167,7 +166,7 @@ public class ChessClient implements NotificationObserver{
         switch (cmd) {
             case "yes" -> {
                 resign(gameID);
-                result = "you have resigned";
+                result = "yes";
             }
             case "no" -> result = "no";
             default -> result = confirmResignHelp();
@@ -324,11 +323,11 @@ public class ChessClient implements NotificationObserver{
         }
     }
 
-    public String resign(int gameID) throws Exception {
+    public void resign(int gameID) throws Exception {
         try {
             assertSignedIn();
-            ws.resign(currentUserData.username(), gameID, currentUserData.authToken());
-            return "you have resigned";
+            gameOver = true;
+            ws.resign(currentUserData.username(), gameID, currentUserData.authToken(), currentTeamColor);
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
         }
