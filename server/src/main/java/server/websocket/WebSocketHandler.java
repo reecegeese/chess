@@ -53,8 +53,8 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             connections.broadcastError(connection, serverMessage);
             return;
         }
-        String message;
         ChessGame game;
+        String message;
         if (command.getTeamColor() == null) {
             message = command.getVisitorName() + " is watching the game";
         } else {
@@ -78,7 +78,19 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections.remove(connection);
         String visitorName = command.getVisitorName();
         int gameID = command.getGameID();
-        deleteUser(visitorName, gameID);
+        GameData gameData = getGameData(command.getGameID());
+        try {
+            String username = getAuthData(command.getAuthToken()).username();
+            if (Objects.equals(username, gameData.whiteUsername())) {
+                deleteUser(gameData.whiteUsername(), gameID);
+            } else if (Objects.equals(username, gameData.blackUsername())) {
+                deleteUser(gameData.blackUsername(), gameID);
+            }
+        } catch (NullPointerException er) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot leave because user or game does not exist");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
         String message = visitorName + " left the game";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcastAll(connection, serverMessage);
@@ -162,6 +174,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
         connections.broadcastAll(connection, serverMessage);
         connections.broadcastAll(gameMessage);
+        if (game.isInCheckmate(game.getTeamTurn())) {
+            String mateMessage = "Checkmate! " + username + " has won!";
+            var checkmateMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, mateMessage);
+            connections.broadcastAll(checkmateMessage);
+        }
     }
 
     public boolean assertAuthExists(String authToken) {
