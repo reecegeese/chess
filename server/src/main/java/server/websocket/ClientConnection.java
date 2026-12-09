@@ -6,10 +6,9 @@ import java.util.Scanner;
 
 public class ClientConnection extends Endpoint {
 
-    public static void main(String[] args) throws Exception {
+    static void main() throws Exception {
         var ws = new ClientConnection();
         Scanner scanner = new Scanner(System.in);
-        System.out.println("Enter a message you want to echo");
         while (true) { ws.send(scanner.nextLine());  }
     }
 
@@ -18,12 +17,6 @@ public class ClientConnection extends Endpoint {
         URI uri = new URI("ws://localhost:8080/ws");
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
         this.session = container.connectToServer(this, uri);
-
-        this.session.addMessageHandler(new MessageHandler.Whole<String>() {
-            public void onMessage(String message) {
-                System.out.println(message);
-            }
-        });
     }
 
     public void send(String msg) throws Exception {
