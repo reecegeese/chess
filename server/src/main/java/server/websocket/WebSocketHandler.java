@@ -47,7 +47,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     private void connect(Connection connection, ConnectCommand command) {
-        connections.add(connection, command.getVisitorName());
+        connections.add(connection, command.getGameID());
         if (!assertAuthExists(command.getAuthToken())) {
             var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid auth token");
             connections.broadcastError(connection, serverMessage);
@@ -71,7 +71,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         var localMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
         connections.broadcastYou(connection, localMessage);
-        connections.broadcastAll(connection, serverMessage);
+        connections.broadcastAll(connection, serverMessage, command.getGameID());
     }
 
     private void leave(Connection connection, LeaveCommand command) {
@@ -93,7 +93,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         String message = visitorName + " left the game";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
-        connections.broadcastAll(connection, serverMessage);
+        connections.broadcastAll(connection, serverMessage, command.getGameID());
     }
 
     private void resign(Connection connection, ResignCommand command) {
@@ -114,7 +114,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         String message = visitorName + " has resigned, " + command.getTeamColor() + " has won";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
-        connections.broadcastAll(serverMessage);
+        connections.broadcastAll(serverMessage, command.getGameID());
         deleteGameByID(command.getGameID());
     }
 
@@ -172,12 +172,12 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         updateGameData(game, command.getGameID());
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
-        connections.broadcastAll(connection, serverMessage);
-        connections.broadcastAll(gameMessage);
+        connections.broadcastAll(connection, serverMessage, command.getGameID());
+        connections.broadcastAll(gameMessage, command.getGameID());
         if (game.isInCheckmate(game.getTeamTurn())) {
             String mateMessage = "Checkmate! " + username + " has won!";
             var checkmateMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, mateMessage);
-            connections.broadcastAll(checkmateMessage);
+            connections.broadcastAll(checkmateMessage, command.getGameID());
         }
     }
 

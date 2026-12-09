@@ -13,39 +13,40 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ConnectionManager {
     //Map of all users in a connection
-    private final Map<Connection, String> visitors = new ConcurrentHashMap<>();
+    private final Map<Connection, Integer> games = new ConcurrentHashMap<>();
 
-    public void add(Connection connection, String visitorName) {
+    public void add(Connection connection, int gameID) {
         try {
-            visitors.put(connection, visitorName);
-        } catch (NullPointerException ex) {
-            visitors.put(connection, "");
+            games.put(connection, gameID);
+        } catch (NullPointerException _) {
         }
     }
 
     public void remove(Connection connection) {
-        visitors.remove(connection);
+        games.remove(connection);
     }
 
-    public void broadcastAll(ServerMessage serverMessage) {
-        broadcastAll(null, serverMessage);
+    public void broadcastAll(ServerMessage serverMessage, int gameID) {
+        broadcastAll(null, serverMessage, gameID);
     }
 
-    public void broadcastAll(Connection excludeConnection, ServerMessage serverMessage) {
+    public void broadcastAll(Connection excludeConnection, ServerMessage serverMessage, int gameID) {
         //broadcast to all users in the list
         String msg = new Gson().toJson(serverMessage);
-        for (Connection connection : visitors.keySet()) {
+        for (Connection connection : games.keySet()) {
             if (connection.equals(excludeConnection)) {
                 continue;
             }
             if (!connection.isOpen()) {
-                visitors.remove(connection);
+                games.remove(connection);
                 continue;
             }
             try {
-                connection.send(msg);
+                if (games.get(connection) == gameID) {
+                    connection.send(msg);
+                }
             } catch (IOException ex) {
-                visitors.remove(connection);
+                games.remove(connection);
             }
         }
     }
@@ -53,32 +54,32 @@ public class ConnectionManager {
     public void broadcastYou(Connection onlyConnection, ServerMessage serverMessage) {
         //broadcast to only you
         String msg = new Gson().toJson(serverMessage);
-        for (Connection connection : visitors.keySet()) {
+        for (Connection connection : games.keySet()) {
             if (!connection.equals(onlyConnection)) {
                 continue;
             }
             if (!connection.isOpen()) {
-                visitors.remove(connection);
+                games.remove(connection);
                 continue;
             }
             try {
                 connection.send(msg);
             } catch (IOException ex) {
-                visitors.remove(connection);
+                games.remove(connection);
             }
         }
     }
 
     public void broadcastError(Connection onlyConnection, ErrorMessage errorMessage) {
         String msg = new Gson().toJson(errorMessage);
-        for (Connection connection : visitors.keySet()) {
+        for (Connection connection : games.keySet()) {
             if (!connection.equals(onlyConnection)) {
                 continue;
             }
             try {
                 connection.send(msg);
             } catch (IOException ex) {
-                visitors.remove(connection);
+                games.remove(connection);
             }
         }
     }
