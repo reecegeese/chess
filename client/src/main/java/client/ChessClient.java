@@ -411,6 +411,7 @@ public class ChessClient implements NotificationObserver{
     private void printBoard(ChessBoard board, ChessGame.TeamColor teamColor) {
         boolean isWhite = teamColor == WHITE;
         ChessGame.TeamColor pieceColor = null;
+        System.out.print("\n");
         String[] columns = {"a", "b", "c", "d", "e", "f", "g", "h"};
         printHeader(columns, isWhite);
         for (int i=0; i<8 ; i++) {
@@ -500,14 +501,14 @@ public class ChessClient implements NotificationObserver{
 
     @Override
     public void notify(ServerMessage serverMessage) {
-        if (serverMessage.getMessage() != null) {
-            System.out.println(serverMessage.getMessage());
-        } else {
-            System.out.println("\n");
-        }
         if (serverMessage.getServerMessageType() == LOAD_GAME) {
             currentGame = gson.fromJson(serverMessage.getGame(), ChessGame.class);
             printBoard(currentGame.getBoard(), currentTeamColor);
+        }
+        if (serverMessage.getMessage() != null) {
+            System.out.println(serverMessage.getMessage());
+        } else if (serverMessage.getMessage().contains("has resigned")){
+            gameOver = true;
         }
     }
 }

@@ -89,6 +89,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         String message = visitorName + " has resigned, " + command.getTeamColor() + " has won";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcastAll(serverMessage);
+        deleteGameByID(command.getGameID());
     }
 
     private void move(Connection connection, MoveCommand command) {
@@ -99,7 +100,14 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         }
         String message;
         GameData gameData = getGameData(command.getGameID());
-        ChessGame game = gameData.game();
+        ChessGame game;
+        try {
+            game = gameData.game();
+        } catch (NullPointerException er) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: This game has ended or does not exist");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
         ChessMove move = command.getMove();
         String username = getAuthData(command.getAuthToken()).username();
         if (game.getTeamTurn() == WHITE && !Objects.equals(username, gameData.whiteUsername())) {
