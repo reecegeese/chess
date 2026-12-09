@@ -1,7 +1,6 @@
-package model;
+package websocket.commands;
 
 import chess.ChessGame;
-import websocket.commands.UserGameCommand;
 
 public class ConnectCommand extends UserGameCommand {
     private final String visitorName;

@@ -1,8 +1,7 @@
-package model;
+package websocket.commands;
 
 import chess.ChessGame;
 import chess.ChessMove;
-import websocket.commands.UserGameCommand;
 
 public class MoveCommand extends UserGameCommand {
     private final ChessGame.TeamColor teamColor;

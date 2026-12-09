@@ -1,6 +1,4 @@
-package model;
-
-import websocket.commands.UserGameCommand;
+package websocket.commands;
 
 public class LeaveCommand extends UserGameCommand {
     private final String visitorName;
