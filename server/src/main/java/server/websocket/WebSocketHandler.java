@@ -112,7 +112,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             connections.broadcastError(connection, serverMessage);
             return;
         }
-        String message = visitorName + " has resigned, " + command.getTeamColor() + " has won";
+        String message = visitorName + " has resigned, " + gameData.game().getTeamTurn() + " has won";
         var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcastAll(serverMessage, command.getGameID());
         deleteGameByID(command.getGameID());
@@ -174,9 +174,17 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
         connections.broadcastAll(connection, serverMessage, command.getGameID());
         connections.broadcastAll(gameMessage, command.getGameID());
-        if (game.isInCheckmate(game.getTeamTurn())) {
-            String mateMessage = "Checkmate! " + username + " has won!";
-            var checkmateMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, mateMessage);
+        if (game.isInCheck(game.getTeamTurn())) {
+            if (command.getTeamColor() == WHITE) {
+                message = "Check! " + gameData.blackUsername() + " is in check!";
+            } else {
+                message = "Check! " + gameData.whiteUsername() + " is in check!";
+            }
+            var checkmateMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
+            connections.broadcastAll(checkmateMessage, command.getGameID());
+        } else if (game.isInCheckmate(game.getTeamTurn())) {
+            message = "Checkmate! " + username + " has won!";
+            var checkmateMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
             connections.broadcastAll(checkmateMessage, command.getGameID());
         }
     }

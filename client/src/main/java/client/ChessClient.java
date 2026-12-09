@@ -134,7 +134,7 @@ public class ChessClient implements NotificationObserver{
             String cmd = (tokens.length > 0) ? tokens[0] : "help";
             String[] params = Arrays.copyOfRange(tokens, 1, tokens.length);
             switch (cmd) {
-                case "move" -> result = new EvalResult.EvalString(makeMove(gameID, teamColor, params));
+                case "move" -> result = new EvalResult.EvalString(makeMove(gameID, teamColor, currentGame, params));
                 case "legal" -> highlightLegal(currentGame, teamColor, params);
                 case "redraw" -> printBoard(currentGame.getBoard(), teamColor);
                 case "resign" -> {
@@ -277,28 +277,38 @@ public class ChessClient implements NotificationObserver{
         throw new ResponseException(ResponseException.Code.ClientError, "Expected: observe <GAME#>");
     }
 
-    public String makeMove(int gameID, ChessGame.TeamColor teamColor, String... params) throws Exception {
+    public String makeMove(int gameID, ChessGame.TeamColor teamColor, ChessGame game, String... params) throws Exception {
         try {
             assertSignedIn();
             assertPlaying();
             assertNotGameOver();
             ChessMove move;
             assertYourTurn(teamColor, currentGame);
+            if (params[0].length() != 1 || !params[0].matches("[a-zA-Z]")
+                    || params[1].length() != 1 || !params[1].matches("\\d+")
+                    || params[2].length() != 1 || !params[2].matches("[a-zA-Z]")
+                    || params[3].length() != 1 || !params[3].matches("\\d+")) {
+                return "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>";
+            }
             if (params.length == 4 || params.length == 5) {
                 int startRow = letterToNumber(params[0]);
                 int endRow = letterToNumber(params[2]);
                 ChessPosition startPos = new ChessPosition(Integer.parseInt(params[1]), startRow);
                 ChessPosition endPos = new ChessPosition(Integer.parseInt(params[3]), endRow);
+                Collection<ChessMove> legalMoves = game.validMoves(startPos);
                 if (params.length >= 5) {
                     move = new ChessMove(startPos, endPos, promotePiece(params[4]));
                 } else {
                     move = new ChessMove(startPos, endPos, null);
                 }
+                if (!legalMoves.contains(move)) {
+                    return "That is not a legal move";
+                }
                 ws.makeMove(teamColor, gameID, currentUserData.authToken(), move);
                 return String.format("You made the move (%s, %s) to (%s, %s)", params[0], params[1], params[2], params[3]);
             }
         } catch (ResponseException ex) {
-            throw new ResponseException(ResponseException.Code.ClientError, "You are not a player");
+            throw new ResponseException(ResponseException.Code.ClientError, "You cannot make a move");
         }
         catch (UnauthorizedException ex) {
             throw new UnauthorizedException("It is not your turn");
@@ -406,6 +416,10 @@ public class ChessClient implements NotificationObserver{
         int startColumn = letterToNumber(params[0]);
         ChessPosition startPosition = new ChessPosition(Integer.parseInt(params[1]), startColumn);
         Collection<ChessMove> legalMoves = game.validMoves(startPosition);
+        if (legalMoves == null || legalMoves.isEmpty()) {
+            System.out.print("no legal moves found");
+            return;
+        }
         System.out.print("\n");
         String[] columns = {"a", "b", "c", "d", "e", "f", "g", "h"};
         printHeader(columns, isWhite);
