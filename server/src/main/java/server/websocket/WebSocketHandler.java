@@ -87,23 +87,13 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     private void resign(Connection connection, ResignCommand command) {
         String visitorName = command.getVisitorName();
         GameData gameData = getGameData(command.getGameID());
-        /*
-        if (gameData == null) {
-            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot resign because you are not a player");
-            connections.broadcastError(connection, serverMessage);
-            return;
-        }
-        try {
-            command.getTeamColor();
-        } catch (NullPointerException er) {
-            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot resign because you are not a player");
-            connections.broadcastError(connection, serverMessage);
-            return;
-        }
-        */
-        if (Objects.equals(visitorName, gameData.whiteUsername())
-                || Objects.equals(visitorName, gameData.blackUsername())) {
-            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot resign because you are not a player");
+        String username = getAuthData(command.getAuthToken()).username();
+        System.out.println("current user: " + username);
+        System.out.println("white user: " + gameData.whiteUsername());
+        System.out.println("black user: " + gameData.blackUsername());
+        if (!Objects.equals(username, gameData.whiteUsername())
+        && !Objects.equals(username, gameData.blackUsername())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot move opponent pieces");
             connections.broadcastError(connection, serverMessage);
             return;
         }
