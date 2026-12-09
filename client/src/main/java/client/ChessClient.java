@@ -26,6 +26,7 @@ public class ChessClient implements NotificationObserver{
     private ChessGame currentGame;
     private State state = State.LOGGEDOUT;
     int index = 1;
+    boolean gameOver;
     Map<Integer, Integer> indexIdMap = new HashMap<>();
     boolean playing = false;
     private final Gson gson = new Gson();
@@ -132,10 +133,13 @@ public class ChessClient implements NotificationObserver{
                 }
                 case "redraw" -> printBoard(currentGame.getBoard(), teamColor);
                 case "resign" -> {
-                    System.out.println("Not yet implemented");
-                    result = new EvalResult.EvalString("leave");
+                    gameOver = true;
+                    result = new EvalResult.EvalString(resign(gameID));
                 }
-                case "leave" -> result = new EvalResult.EvalString(leaveGame(gameID));
+                case "leave" -> {
+                    gameOver = false;
+                    result = new EvalResult.EvalString(leaveGame(gameID));
+                }
                 default -> result = new EvalResult.EvalString(gameHelp());
             }
             return result;
@@ -203,6 +207,7 @@ public class ChessClient implements NotificationObserver{
     public String joinGame(String... params) throws Exception {
         try {
             assertSignedIn();
+            gameOver = false;
             if (params.length == 2) {
                 playing = true;
                 int gameIndex = Integer.parseInt(params[0]);
@@ -211,12 +216,10 @@ public class ChessClient implements NotificationObserver{
                 }
                 int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, params[1], currentUserData.username(), currentUserData.authToken());
-                CreateResult result = sf.joinGame(request);
+                sf.joinGame(request);
                 if (params[1].toUpperCase().strip().equals("WHITE")) {
-                    //printBoard(result.board(), WHITE);
                     currentTeamColor = WHITE;
                 } else {
-                    //printBoard(result.board(), BLACK);
                     currentTeamColor = BLACK;
                 }
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
@@ -241,7 +244,6 @@ public class ChessClient implements NotificationObserver{
                 int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, "watch", currentUserData.username(), currentUserData.authToken());
                 CreateResult result = sf.joinGame(request);
-                //printBoard(result.board(), WHITE);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
                 ws.enter(currentUserData.username(), null, currentUserData.authToken(), gameID);
                 System.out.println("You are watching game " + gameIndex);
@@ -256,11 +258,22 @@ public class ChessClient implements NotificationObserver{
 
     public String makeMove(int gameID, ChessGame.TeamColor teamColor, String... params) throws Exception {
         try {
-            assertPlaying();
             assertSignedIn();
+            assertPlaying();
+            assertNotGameOver();
+            ChessMove move;
             assertYourTurn(teamColor, currentGame);
             if (params.length == 4 || params.length == 5) {
-                ws.makeMove(teamColor, gameID, currentUserData.authToken(), params);
+                int startRow = letterToNumber(params[0]);
+                int endRow = letterToNumber(params[2]);
+                ChessPosition startPos = new ChessPosition(Integer.parseInt(params[1]), startRow);
+                ChessPosition endPos = new ChessPosition(Integer.parseInt(params[3]), endRow);
+                if (params.length >= 5) {
+                    move = new ChessMove(startPos, endPos, promotePiece(params[4]));
+                } else {
+                    move = new ChessMove(startPos, endPos, null);
+                }
+                ws.makeMove(teamColor, gameID, currentUserData.authToken(), move);
                 return String.format("You made the move (%s, %s) to (%s, %s)", params[0], params[1], params[2], params[3]);
             }
         } catch (ResponseException ex) {
@@ -279,6 +292,16 @@ public class ChessClient implements NotificationObserver{
             assertSignedIn();
             ws.exit(currentUserData.username(), gameID, currentUserData.authToken());
             return "leave";
+        } catch (ResponseException ex) {
+            throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
+        }
+    }
+
+    public String resign(int gameID) throws Exception {
+        try {
+            assertSignedIn();
+            ws.exit(currentUserData.username(), gameID, currentUserData.authToken());
+            return "you have resigned";
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
         }
@@ -338,6 +361,12 @@ public class ChessClient implements NotificationObserver{
     private void assertYourTurn(ChessGame.TeamColor teamColor, ChessGame game) throws Exception {
         if (teamColor != game.getTeamTurn()) {
             throw new UnauthorizedException("It is not your turn");
+        }
+    }
+
+    private void assertNotGameOver() throws Exception {
+        if (gameOver) {
+            throw new ResponseException(ResponseException.Code.ClientError, "This game has ended");
         }
     }
 
@@ -413,14 +442,25 @@ public class ChessClient implements NotificationObserver{
         };
     }
 
-    public ChessPiece.PieceType stringToPieceType(String promotionType) {
-        String promotionPiece = promotionType.toUpperCase();
-        return switch(promotionPiece) {
-            case "QUEEN" -> QUEEN;
-            case "BISHOP" -> BISHOP;
-            case "KNIGHT" -> KNIGHT;
-            case "ROOK" -> ROOK;
-            default -> null;
+    public int letterToNumber(String letter) {
+        return switch (letter) {
+            case "a" -> 1;
+            case "b" -> 2;
+            case "c" -> 3;
+            case "d" -> 4;
+            case "e" -> 5;
+            case "f" -> 6;
+            case "g" -> 7;
+            default -> 8;
+        };
+    }
+
+    public ChessPiece.PieceType promotePiece(String piece) {
+        return switch (piece.toLowerCase()) {
+            case "rook" -> ROOK;
+            case "knight" -> KNIGHT;
+            case "bishop" -> BISHOP;
+            default -> QUEEN;
         };
     }
 

@@ -7,9 +7,9 @@ import websocket.commands.*;
 import websocket.messages.*;
 import model.*;
 
-import java.io.IOException;
+import java.util.Objects;
 
-import static chess.ChessPiece.PieceType.*;
+import static chess.ChessGame.TeamColor.*;
 import static dataaccess.sql.SQLAuthDataAccess.*;
 import static dataaccess.sql.SQLGameDataAccess.*;
 
@@ -29,7 +29,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
     }
 
     @Override
-    public void handleMessage(WsMessageContext ctx) throws InvalidMoveException, IOException {
+    public void handleMessage(WsMessageContext ctx) {
         var connection = new SessionConnection(ctx.session);
         UserGameCommand command = gson.fromJson(ctx.message(), UserGameCommand.class);
         switch (command.getCommandType()) {
@@ -48,17 +48,17 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
 
     private void connect(Connection connection, ConnectCommand command) {
         connections.add(connection, command.getVisitorName());
+        if (!assertAuthExists(command.getAuthToken())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid auth token");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
         String message;
         ChessGame game;
         if (command.getTeamColor() == null) {
             message = command.getVisitorName() + " is watching the game";
         } else {
             message = String.format("%s has joined the game as %s", command.getVisitorName(), command.getTeamColor());
-        }
-        if (!assertAuthExists(command.getAuthToken())) {
-            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid auth token");
-            connections.broadcastError(connection, serverMessage);
-            return;
         }
         try {
             game = getGameData(command.getGameID()).game();
@@ -85,64 +85,61 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
         connections.broadcastAll(connection, serverMessage);
     }
 
-    private void move(Connection connection, MoveCommand command) throws InvalidMoveException, IOException {
+    private void move(Connection connection, MoveCommand command) {
+        if (!assertAuthExists(command.getAuthToken())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid auth token");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        }
         String message;
-        ChessMove move;
-        String[] params = command.getParams();
-        int startRow = letterToNumber(params[0]);
-        int endRow = letterToNumber(params[2]);
-        ChessPosition startPos = new ChessPosition(Integer.parseInt(params[1]), startRow);
-        ChessPosition endPos = new ChessPosition(Integer.parseInt(params[3]), endRow);
-        ChessGame game = getGameData(command.getGameID()).game();
-        if (params.length >= 5) {
-            move = new ChessMove(startPos, endPos, promotePiece(params[5]));
-        } else {
-            move = new ChessMove(startPos, endPos, null);
+        GameData gameData = getGameData(command.getGameID());
+        ChessGame game = gameData.game();
+        ChessMove move = command.getMove();
+        String username = getAuthData(command.getAuthToken()).username();
+        if (game.getTeamTurn() == WHITE && !Objects.equals(username, gameData.whiteUsername())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot move opponent pieces");
+            connections.broadcastError(connection, serverMessage);
+            return;
+        } else if (game.getTeamTurn() == BLACK && !Objects.equals(username, gameData.blackUsername())) {
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Cannot move opponent pieces");
+            connections.broadcastError(connection, serverMessage);
+            return;
         }
         try {
             game.makeMove(move);
         } catch (InvalidMoveException er) {
-            var invalidMoveError = new ServerMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid move");
-            connections.broadcastYou(connection, invalidMoveError);
+            var serverMessage = new ErrorMessage(ServerMessage.ServerMessageType.ERROR, "Error: Invalid move");
+            connections.broadcastError(connection, serverMessage);
             return;
         }
+        String startCol = numberToLetter(move.getStartPosition().getColumn());
+        String endCol = numberToLetter(move.getEndPosition().getColumn());
         message = String.format("%s has made the move (%s, %s) to (%s, %s)", command.getTeamColor(),
-                params[0], params[1], params[2], params[3]);
+                startCol, move.getStartPosition().getRow(),
+                endCol, move.getEndPosition().getRow());
         String jsonString = gson.toJson(game);
         updateGameData(game, command.getGameID());
-        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message, jsonString);
+        var serverMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         var gameMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, null, jsonString);
         connections.broadcastAll(connection, serverMessage);
         connections.broadcastAll(gameMessage);
     }
 
-    public int letterToNumber(String letter) {
-        return switch (letter) {
-            case "a" -> 1;
-            case "b" -> 2;
-            case "c" -> 3;
-            case "d" -> 4;
-            case "e" -> 5;
-            case "f" -> 6;
-            case "g" -> 7;
-            default -> 8;
-        };
-    }
-
-    public ChessPiece.PieceType promotePiece(String piece) {
-        return switch (piece.toLowerCase()) {
-            case "rook" -> ROOK;
-            case "knight" -> KNIGHT;
-            case "bishop" -> BISHOP;
-            default -> QUEEN;
-        };
-    }
-
     public boolean assertAuthExists(String authToken) {
         AuthData authData = getAuthData(authToken);
-        if (authData != null) {
-            return true;
-        }
-        return false;
+        return authData != null;
+    }
+
+    public String numberToLetter(int number) {
+        return switch (number) {
+            case 1 -> "a";
+            case 2 -> "b";
+            case 3 -> "c";
+            case 4 -> "d";
+            case 5 -> "e";
+            case 6 -> "f";
+            case 7 -> "g";
+            default -> "h";
+        };
     }
 }

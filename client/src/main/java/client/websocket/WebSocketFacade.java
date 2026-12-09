@@ -50,12 +50,20 @@ public class WebSocketFacade extends Endpoint {
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
         }
-
     }
 
-    public void makeMove(ChessGame.TeamColor teamColor, int gameID, String authToken, String... params) throws ResponseException {
+    public void makeMove(ChessGame.TeamColor teamColor, int gameID, String authToken, ChessMove move) throws ResponseException {
         try {
-            var command = new MoveCommand(teamColor, authToken, gameID, params);
+            var command = new MoveCommand(teamColor, authToken, gameID, move);
+            this.session.getBasicRemote().sendText(new Gson().toJson(command));
+        } catch (IOException ex) {
+            throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());
+        }
+    }
+
+    public void resign(String visitorName, int gameID, String authToken) throws ResponseException {
+        try {
+            var command = new LeaveCommand(visitorName, authToken, gameID);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());

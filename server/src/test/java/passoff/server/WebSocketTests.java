@@ -82,14 +82,14 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(3)
+    @Order(4)
     @DisplayName("Connect Bad AuthToken")
     public void connectBadAuthToken() {
         connectToGame(new WebsocketUser("didn't register", "badAuth"), gameID, false, Set.of(), Set.of(), "connect with bad auth");
     }
 
     @Test
-    @Order(4)
+    @Order(5)
     @DisplayName("Normal Make Move")
     public void validMove() {
         setupNormalGame();
@@ -100,7 +100,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(5)
+    @Order(6)
     @DisplayName("Make Move Bad Authtoken")
     public void makeMoveBadAuthtoken() {
         setupNormalGame();
@@ -112,7 +112,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(5)
+    @Order(7)
     @DisplayName("Make Invalid Move")
     public void invalidMoveBadMove() {
         setupNormalGame();
@@ -123,7 +123,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(5)
+    @Order(8)
     @DisplayName("Make Move Wrong Turn")
     public void invalidMoveWrongTurn() {
         setupNormalGame();
@@ -134,7 +134,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(5)
+    @Order(9)
     @DisplayName("Make Move for Opponent")
     public void invalidMoveOpponent() {
         setupNormalGame();
@@ -145,7 +145,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(5)
+    @Order(10)
     @DisplayName("Make Move Observer")
     public void invalidMoveObserver() {
         setupNormalGame();
@@ -156,7 +156,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(5)
+    @Order(11)
     @DisplayName("Make Move Game Over")
     public void invalidMoveGameOver() {
         setupNormalGame();
@@ -176,7 +176,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(6)
+    @Order(12)
     @DisplayName("Normal Resign")
     public void validResign() {
         setupNormalGame();
@@ -184,7 +184,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(7)
+    @Order(13)
     @DisplayName("Cannot Move After Resign")
     public void moveAfterResign() {
         setupNormalGame();
@@ -196,7 +196,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(7)
+    @Order(14)
     @DisplayName("Observer Resign")
     public void invalidResignObserver() {
         setupNormalGame();
@@ -206,7 +206,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(7)
+    @Order(15)
     @DisplayName("Double Resign")
     public void invalidResignGameOver() {
         setupNormalGame();
@@ -217,7 +217,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(8)
+    @Order(16)
     @DisplayName("Leave Game")
     public void leaveGame() {
         setupNormalGame();
@@ -230,7 +230,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(9)
+    @Order(17)
     @DisplayName("Join After Leave Game")
     public void joinAfterLeaveGame() {
         setupNormalGame();
@@ -249,7 +249,7 @@ public class WebSocketTests {
     }
 
     @Test
-    @Order(10)
+    @Order(18)
     @DisplayName("Multiple Concurrent Games")
     public void multipleConcurrentGames() {
         setupNormalGame();
