@@ -310,7 +310,8 @@ public class ChessClient implements NotificationObserver{
         } catch (InvalidMoveException ex) {
             throw new InvalidMoveException("Invalid move");
         }
-        throw new ResponseException(ResponseException.Code.ClientError, "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>");
+        String message = "Expected: move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>";
+        throw new ResponseException(ResponseException.Code.ClientError, message);
     }
 
     public String leaveGame(int gameID) throws Exception {
@@ -385,29 +386,24 @@ public class ChessClient implements NotificationObserver{
             throw new ResponseException(ResponseException.Code.ClientError, "You must log in");
         }
     }
-
     private void assertPlaying() throws Exception {
         if (!playing) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not a player");
         }
     }
-
     private void assertYourTurn(ChessGame.TeamColor teamColor, ChessGame game) throws Exception {
         if (teamColor != game.getTeamTurn()) {
             throw new UnauthorizedException("It is not your turn");
         }
     }
-
     private void assertNotGameOver() throws Exception {
         if (gameOver) {
             throw new ResponseException(ResponseException.Code.ClientError, "This game has ended");
         }
     }
-
     private void printPrompt() {
         System.out.print("\n" + SET_TEXT_COLOR_BLACK + ">>> " + SET_TEXT_COLOR_WHITE);
     }
-
     private void printBoard(ChessBoard board, ChessGame.TeamColor teamColor) {
         boolean isWhite = teamColor == WHITE;
         ChessGame.TeamColor pieceColor = null;
@@ -435,7 +431,6 @@ public class ChessClient implements NotificationObserver{
         }
         printHeader(columns, isWhite);
     }
-
     private void printHeader(String[] columns, boolean isWhite) {
         System.out.print(SET_BG_COLOR_DARK_GREY + "   " + RESET_BG_COLOR);
         String letter;
@@ -452,7 +447,6 @@ public class ChessClient implements NotificationObserver{
         }
         System.out.print(SET_BG_COLOR_DARK_GREY + "   " + RESET_BG_COLOR + "\n");
     }
-
     private static String pieceIcon(ChessPiece piece) {
         if (piece == null) {
             return EMPTY;
@@ -476,7 +470,6 @@ public class ChessClient implements NotificationObserver{
             };
         };
     }
-
     public int letterToNumber(String letter) {
         return switch (letter) {
             case "a" -> 1;
@@ -489,7 +482,6 @@ public class ChessClient implements NotificationObserver{
             default -> 8;
         };
     }
-
     public ChessPiece.PieceType promotePiece(String piece) {
         return switch (piece.toLowerCase()) {
             case "rook" -> ROOK;
@@ -498,7 +490,6 @@ public class ChessClient implements NotificationObserver{
             default -> QUEEN;
         };
     }
-
     @Override
     public void notify(ServerMessage serverMessage) {
         if (serverMessage.getServerMessageType() == LOAD_GAME) {

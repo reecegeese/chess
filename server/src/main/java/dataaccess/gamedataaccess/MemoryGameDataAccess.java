@@ -14,16 +14,6 @@ public class MemoryGameDataAccess {
         allGameData.add(new GameData(gameID, whiteUsername, blackUsername, gameName, game));
     }
 
-    public static boolean findGameByName(String gameName) {
-        for (GameData registeredGameData: allGameData) {
-            if (registeredGameData.gameName().equals(gameName)) {
-                //DataAccess <- database
-                return true;
-            }
-        }
-        return false;
-    }
-
     public static boolean findGameByID(int gameID) {
         for (GameData registeredGameData: allGameData) {
             if (registeredGameData.gameID() == gameID) {
