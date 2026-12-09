@@ -63,7 +63,7 @@ public class WebSocketFacade extends Endpoint {
 
     public void resign(String visitorName, int gameID, String authToken) throws ResponseException {
         try {
-            var command = new LeaveCommand(visitorName, authToken, gameID);
+            var command = new ResignCommand(visitorName, authToken, gameID);
             this.session.getBasicRemote().sendText(new Gson().toJson(command));
         } catch (IOException ex) {
             throw new ResponseException(ResponseException.Code.ServerError, ex.getMessage());

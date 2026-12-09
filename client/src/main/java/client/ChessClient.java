@@ -85,6 +85,18 @@ public class ChessClient implements NotificationObserver{
         }
     }
 
+    public void runConfirmResign(int gameID) throws Exception {
+        System.out.print(confirmResignHelp());
+        Scanner scanner = new Scanner(System.in);
+        String result = "";
+        while (!result.equals("no") && !result.equals("you have resigned")) {
+            printPrompt();
+            String line = scanner.nextLine();
+            result = confirmResignEval(line, gameID);
+            System.out.println(result);
+        }
+    }
+
     public void clientListGames(EvalResult.EvalList l) {
         indexIdMap.clear();
         index = 1;
@@ -133,8 +145,8 @@ public class ChessClient implements NotificationObserver{
                 }
                 case "redraw" -> printBoard(currentGame.getBoard(), teamColor);
                 case "resign" -> {
-                    gameOver = true;
-                    result = new EvalResult.EvalString(resign(gameID));
+                    runConfirmResign(gameID);
+                    result = new EvalResult.EvalString("");
                 }
                 case "leave" -> {
                     gameOver = false;
@@ -146,6 +158,21 @@ public class ChessClient implements NotificationObserver{
         } catch (Exception ex) {
             return new EvalResult.EvalString(ex.getMessage());
         }
+    }
+
+    public String confirmResignEval(String input, int gameID) throws Exception {
+        String[] tokens = input.toLowerCase().split(" ");
+        String cmd = (tokens.length > 0) ? tokens[0] : "help";
+        String result;
+        switch (cmd) {
+            case "yes" -> {
+                resign(gameID);
+                result = "you have resigned";
+            }
+            case "no" -> result = "no";
+            default -> result = confirmResignHelp();
+        }
+        return result;
     }
 
     public String register(String... params) throws Exception {
@@ -212,7 +239,7 @@ public class ChessClient implements NotificationObserver{
                 playing = true;
                 int gameIndex = Integer.parseInt(params[0]);
                 if (!indexIdMap.containsKey(gameIndex)) {
-                    return ("Index " + gameIndex + " does not exist");
+                    return ("Game number " + gameIndex + " does not exist");
                 }
                 int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, params[1], currentUserData.username(), currentUserData.authToken());
@@ -243,7 +270,7 @@ public class ChessClient implements NotificationObserver{
                 int gameIndex = Integer.parseInt(params[0]);
                 int gameID = indexIdMap.get(gameIndex);
                 JoinGameRequest request = new JoinGameRequest(gameID, "watch", currentUserData.username(), currentUserData.authToken());
-                CreateResult result = sf.joinGame(request);
+                sf.joinGame(request);
                 ChessGame.TeamColor.valueOf(request.playerColor().toUpperCase());
                 ws.enter(currentUserData.username(), null, currentUserData.authToken(), gameID);
                 System.out.println("You are watching game " + gameIndex);
@@ -300,7 +327,7 @@ public class ChessClient implements NotificationObserver{
     public String resign(int gameID) throws Exception {
         try {
             assertSignedIn();
-            ws.exit(currentUserData.username(), gameID, currentUserData.authToken());
+            ws.resign(currentUserData.username(), gameID, currentUserData.authToken());
             return "you have resigned";
         } catch (ResponseException ex) {
             throw new ResponseException(ResponseException.Code.ClientError, "You are not logged in");
@@ -331,7 +358,7 @@ public class ChessClient implements NotificationObserver{
         if (playing) {
             return """
                     - move <START_COLUMN_LETTER>, <START_ROW_NUMBER>, <END_COLUMN_LETTER>, <END_ROW_NUMBER>, <PROMOTION_PIECE>
-                    - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>,
+                    - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>
                     - redraw
                     - leave
                     - resign
@@ -340,9 +367,17 @@ public class ChessClient implements NotificationObserver{
         }
         return """
                 - redraw
-                - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>,
+                - legal <START_COLUMN_LETTER>, <START_ROW_NUMBER>
                 - leave
                 - help
+                """;
+    }
+
+    public String confirmResignHelp() {
+        return """
+                Would you like to resign?
+                - yes
+                - no
                 """;
     }
 
@@ -466,7 +501,11 @@ public class ChessClient implements NotificationObserver{
 
     @Override
     public void notify(ServerMessage serverMessage) {
-        System.out.println(serverMessage.getMessage());
+        if (serverMessage.getMessage() != null) {
+            System.out.println(serverMessage.getMessage());
+        } else {
+            System.out.println("\n");
+        }
         if (serverMessage.getServerMessageType() == LOAD_GAME) {
             currentGame = gson.fromJson(serverMessage.getGame(), ChessGame.class);
             printBoard(currentGame.getBoard(), currentTeamColor);
